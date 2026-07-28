@@ -32,21 +32,22 @@ import {
   X,
 } from 'lucide-react-native';
 
+import { useLocation } from '../hooks/useLocation';
+
 export const IncidentLoggerScreen: React.FC = () => {
+  const { location: gpsLocation } = useLocation();
   const [logs, setLogs] = useState<IncidentLog[]>([]);
   const [note, setNote] = useState('');
   const [badgeNumber, setBadgeNumber] = useState('');
   const [officerName, setOfficerName] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [audioUri, setAudioUri] = useState<string | null>(null);
-  const [recording, setRecording] = useState<Audio.Recording | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recording, setRecording] = useState<Audio.Recording | null>(null);
 
   useEffect(() => {
     fetchLogs();
-    fetchCurrentLocation();
   }, []);
 
   const fetchLogs = async () => {
@@ -55,21 +56,6 @@ export const IncidentLoggerScreen: React.FC = () => {
       setLogs(data);
     } catch (err) {
       console.error('Error fetching logs:', err);
-    }
-  };
-
-  const fetchCurrentLocation = async () => {
-    try {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const loc = await Location.getCurrentPositionAsync({});
-        setLocation({
-          lat: loc.coords.latitude,
-          lng: loc.coords.longitude,
-        });
-      }
-    } catch {
-      // Quiet fallback
     }
   };
 
@@ -153,8 +139,8 @@ export const IncidentLoggerScreen: React.FC = () => {
     try {
       await addLog(
         note.trim() || '(মিডিয়া প্রমাণ রেকর্ড)',
-        location?.lat ?? null,
-        location?.lng ?? null,
+        gpsLocation?.coords.latitude ?? null,
+        gpsLocation?.coords.longitude ?? null,
         badgeNumber.trim() || null,
         officerName.trim() || null,
         null,

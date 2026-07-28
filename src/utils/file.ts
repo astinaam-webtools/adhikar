@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 
 const EVIDENCE_DIR = `${FileSystem.documentDirectory}evidence/`;
 
@@ -32,7 +32,7 @@ export async function saveMediaToDurableStorage(
     return destinationUri;
   } catch (error) {
     console.error('Error saving media to durable storage:', error);
-    return tempUri; // Fallback to original if copy fails
+    throw error;
   }
 }
 

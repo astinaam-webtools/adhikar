@@ -10,6 +10,7 @@ interface SOSButtonProps {
   loading?: boolean;
   locationStatus?: string;
   hasLocation?: boolean;
+  isCached?: boolean;
   holdProgress?: number;
 }
 
@@ -20,10 +21,12 @@ export const SOSButton: React.FC<SOSButtonProps> = ({
   loading = false,
   locationStatus,
   hasLocation = false,
+  isCached = false,
   holdProgress = 0,
 }) => {
   const progressPercent = Math.round(holdProgress * 100);
   const isHolding = holdProgress > 0 && holdProgress < 1;
+  const countdownSeconds = Math.max(1, Math.ceil((1 - holdProgress) * 3));
 
   return (
     <View style={styles.container}>
@@ -43,11 +46,11 @@ export const SOSButton: React.FC<SOSButtonProps> = ({
             ) : (
               <>
                 <AlertTriangle size={44} color={colors.white} />
-                <Text style={styles.sosText}>SOS</Text>
+                <Text style={styles.sosText}>{isHolding ? countdownSeconds : 'SOS'}</Text>
                 {isHolding ? (
-                  <Text style={styles.subText}>{progressPercent}%</Text>
+                  <Text style={styles.subText}>{progressPercent}% (ধরে রাখুন)</Text>
                 ) : (
-                  <Text style={styles.subText}>দীর্ঘক্ষণ চাপুন</Text>
+                  <Text style={styles.subText}>৩ সেকেণ্ড চেপে রাখুন</Text>
                 )}
               </>
             )}
@@ -70,8 +73,8 @@ export const SOSButton: React.FC<SOSButtonProps> = ({
       </View>
 
       <View style={styles.locationIndicator}>
-        <MapPin size={14} color={hasLocation ? colors.primary : colors.warning} />
-        <Text style={[styles.locationText, hasLocation && { color: colors.primary }]}>
+        <MapPin size={14} color={isCached ? colors.warning : hasLocation ? colors.primary : colors.warning} />
+        <Text style={[styles.locationText, hasLocation && !isCached && { color: colors.primary }]}>
           {locationStatus || 'GPS স্থানাঙ্ক প্রাপ্ত হচ্ছে...'}
         </Text>
       </View>

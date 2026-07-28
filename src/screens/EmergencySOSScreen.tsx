@@ -26,13 +26,13 @@ import {
   Send,
 } from 'lucide-react-native';
 
-const SOS_LONG_PRESS_MS = 1500;
+const SOS_LONG_PRESS_MS = 3000;
 const SOS_VIBRATION_PATTERN = [0, 200, 100, 200, 100, 400];
 
 import { useLocation } from '../hooks/useLocation';
 
 export const EmergencySOSScreen: React.FC = () => {
-  const { location, status: locationStatus } = useLocation();
+  const { location, status: locationStatus, isCached } = useLocation();
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [triggering, setTriggering] = useState<boolean>(false);
   const [sosSent, setSosSent] = useState<boolean>(false);
@@ -120,9 +120,11 @@ export const EmergencySOSScreen: React.FC = () => {
       if (result === 'sent') {
         setSosSent(true);
         Alert.alert(
-          'সফল!',
-          `আপনার জরুরি বার্তাটি ${phoneNumbers.length} জন পরিচিতিকে প্রেরণের জন্য প্রসেস করা হয়েছে।`
+          'জরুরি বার্তা প্রস্তুত',
+          `ডিভাইসের সিস্টেম SMS কম্পোজারে ${phoneNumbers.length} টি জরুরি পরিচিতি নম্বর সংযুক্ত করা হয়েছে। বার্তা প্রেরণের জন্য Send চাপুন।`
         );
+      } else if (result === 'cancelled') {
+        Alert.alert('বাতিল করা হয়েছে', 'জরুরি বার্তা প্রেরণ সম্পূর্ণ করা হয়নি।');
       }
     } catch (err) {
       console.error('SOS Trigger Error:', err);
@@ -147,19 +149,12 @@ export const EmergencySOSScreen: React.FC = () => {
 
       if (result === 'sent') {
         setSosSent(false);
-        Alert.alert('পাঠানো হয়েছে', 'আপনার নিরাপদ বার্তা প্রেরণ করা হয়েছে।');
+        Alert.alert('বার্তা প্রস্তুত', 'নিরাপদ বার্তা প্রেরণের জন্য কম্পোজারে ওপেন করা হয়েছে।');
       }
     } catch (err) {
       console.error('Safe message error:', err);
     }
   };
-
-  const primaryContact = contacts.find((c) => c.is_primary) || contacts[0];
-
-  const progressWidth = progressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-  });
 
   return (
     <View style={styles.container}>
@@ -174,6 +169,7 @@ export const EmergencySOSScreen: React.FC = () => {
           loading={triggering}
           locationStatus={locationStatus}
           hasLocation={!!location}
+          isCached={isCached}
           holdProgress={holdProgress}
         />
 

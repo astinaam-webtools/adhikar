@@ -43,10 +43,10 @@ export const ContactsScreen: React.FC = () => {
       return;
     }
 
-    // Phone validation regex: 999, 9991, 109, or BD 11-digit mobile (013-019XXXXXXXX) or international +8801XXXXXXXXX
+    // Phone validation regex: BD 11-digit mobile (013-019XXXXXXXX) or international +8801... or explicit helplines (999, 109, 106, 1090, 16122, 9991)
     const isValidBDPhone =
       /^(\+?88)?01[3-9]\d{8}$/.test(trimmedPhone) ||
-      /^(999|9991|109|106|1090|16122|\d{3,6})$/.test(trimmedPhone);
+      /^(999|9991|109|106|1090|16122)$/.test(trimmedPhone);
 
     if (!isValidBDPhone) {
       Alert.alert(

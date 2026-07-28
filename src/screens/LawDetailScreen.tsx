@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Share,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -19,6 +20,8 @@ import {
   ShieldAlert,
   BookOpen,
   CheckCircle,
+  FileText,
+  Shield,
 } from 'lucide-react-native';
 
 interface LawDetailScreenProps {
@@ -48,17 +51,35 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
 
   const handleShare = async () => {
     try {
-      const isAvailable = await SMS.isAvailableAsync();
-      if (isAvailable) {
-        await SMS.sendSMSAsync([], formattedText);
-      } else {
-        await Clipboard.setStringAsync(formattedText);
-        Alert.alert('ক্লিপবোর্ডে কপি করা হয়েছে', 'পাঠানোর জন্য যেকোনো মেসেজিং অ্যাপে পেস্ট করুন।');
+      const shareResult = await Share.share({
+        title: `${law.act_name} - ${law.section}`,
+        message: formattedText,
+      });
+
+      if (shareResult.action === Share.dismissedAction) {
+        return;
       }
     } catch (e) {
-      console.error('Share error:', e);
+      // Fallback to SMS if Share modal is blocked or unavailable
+      try {
+        const isAvailable = await SMS.isAvailableAsync();
+        if (isAvailable) {
+          await SMS.sendSMSAsync([], formattedText);
+        } else {
+          await Clipboard.setStringAsync(formattedText);
+          Alert.alert('ক্লিপবোর্ডে কপি করা হয়েছে', 'পাঠানোর জন্য যেকোনো মেসেজিং অ্যাপে পেস্ট করুন।');
+        }
+      } catch (smsErr) {
+        console.error('Share fallback error:', smsErr);
+      }
     }
   };
+
+  // Split lines for formatted legal body display
+  const contentLines = law.content_bn
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
 
   return (
     <View
@@ -139,7 +160,7 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
               ];
             } else {
               takeaways = [
-                'আইনি অধিকার প্রয়োগে শান্ত ও সতর্ক আচরণ বজায় রাখুন।',
+                'আইনি अधिकार প্রয়োগে শান্ত ও সতর্ক আচরণ বজায় রাখুন।',
                 'যেকোনো লিখিত স্টেটমেন্টে স্বাক্ষর করার পূর্বে মনযোগ সহকারে সম্পূর্ণ পাঠ করুন।',
                 'প্রয়োজনে সরকারি আইনি সহায়তা সংস্থা (Legal Aid) বা বাংলাদেশ বার কাউন্সিলের সাহায্য নিন।',
               ];
@@ -162,10 +183,17 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
           );
         })()}
 
-        {/* Full Text Body */}
+        {/* Full Text Body with Line Numbers */}
         <View style={styles.bodyBox}>
-          <Text style={styles.bodyHeading}>আইনের পূর্ণাঙ্গ পাঠ (অফলাইন সংস্করণ):</Text>
-          <Text style={styles.bodyContent}>{law.content_bn}</Text>
+          <View style={styles.bodyBoxHeader}>
+            <FileText size={16} color={colors.primary} />
+            <Text style={styles.bodyHeading}>আইনের পূর্ণাঙ্গ ধারা পাঠ (অফলাইন সংস্করণ):</Text>
+          </View>
+          {contentLines.map((line, idx) => (
+            <View key={idx} style={styles.lineItem}>
+              <Text style={styles.lineContent}>{line}</Text>
+            </View>
+          ))}
         </View>
 
         {/* Search Keywords badge list */}
@@ -181,6 +209,14 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
             </View>
           </View>
         ) : null}
+
+        {/* Legal Disclaimer Box (#25) */}
+        <View style={styles.legalDisclaimerBox}>
+          <Shield size={14} color={colors.textMuted} />
+          <Text style={styles.legalDisclaimerText}>
+            ⚖️ আইনি সতর্কবার্তা: এই তথ্য কেবল নাগরিক সচেতনতার উদ্দেশ্যে সরবরাহকৃত। মামলা বা জটিল আইনি সিদ্ধান্তে একজন নিবন্ধিত আইনজীবীর পরামর্শ গ্রহণ করুন।
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );
@@ -324,19 +360,31 @@ const styles = StyleSheet.create({
     borderColor: colors.surfaceBorder,
     marginBottom: 16,
   },
+  bodyBoxHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.surfaceBorder,
+  },
   bodyHeading: {
     color: colors.primary,
     fontSize: 14,
     fontWeight: '700',
-    marginBottom: 12,
   },
-  bodyContent: {
+  lineItem: {
+    paddingVertical: 4,
+  },
+  lineContent: {
     color: colors.textPrimary,
     fontSize: 15,
-    lineHeight: 26,
+    lineHeight: 25,
   },
   keywordsSection: {
     marginTop: 8,
+    marginBottom: 16,
   },
   keywordsTitle: {
     color: colors.textMuted,
@@ -359,5 +407,23 @@ const styles = StyleSheet.create({
   keywordText: {
     color: colors.textSecondary,
     fontSize: 11,
+  },
+  legalDisclaimerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.surfaceLight,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    marginTop: 8,
+  },
+  legalDisclaimerText: {
+    color: colors.textMuted,
+    fontSize: 11,
+    lineHeight: 16,
+    flex: 1,
+    fontStyle: 'italic',
   },
 });

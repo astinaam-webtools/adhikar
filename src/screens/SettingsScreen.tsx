@@ -179,10 +179,22 @@ export const SettingsScreen: React.FC = () => {
           <View style={styles.previewBox}>
             <Text style={styles.previewLabel}>📱 প্রাপকের স্ক্রিনে যেভাবে দেখাবে:</Text>
             <Text style={styles.previewText}>
-              [🆘 অধিকার জরুরি এসওএস]{'\n'}
-              {template}{'\n'}
-              📍 স্থান: https://maps.google.com/?q=23.7461,90.3742{'\n'}
-              🕐 সময়: ২৮ জুলাই ২০২৬, ০৩:১৫ PM
+              {(() => {
+                const sampleLoc = 'https://maps.google.com/?q=23.7461,90.3742';
+                const sampleTime = '২৮ জুলাই ২০২৬, ০৩:১৫ PM';
+                const hasLoc = template.includes('{LOCATION_URL}');
+                const hasTime = template.includes('{TIMESTAMP}');
+
+                let body = template;
+                if (hasLoc || hasTime) {
+                  body = body
+                    .replace(/{LOCATION_URL}/g, sampleLoc)
+                    .replace(/{TIMESTAMP}/g, sampleTime);
+                  return `[🆘 অধিকার জরুরি এসওএস]\n${body}`;
+                } else {
+                  return `[🆘 অধিকার জরুরি এসওএস]\n${body}\n📍 স্থান: ${sampleLoc}\n🕐 সময়: ${sampleTime}`;
+                }
+              })()}
             </Text>
           </View>
         </View>
@@ -194,7 +206,7 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.cardTitle}>জিপিএস মোড ও নিখুঁততা</Text>
           </View>
           <Text style={styles.cardSub}>
-            আপনার ডিভাইসের ব্যাটারি ও অবস্থানের নিখুঁততার ভারসাম্য নির্বাচন করুন।
+            জরুরি পরিস্থিতিতে ব্যাটারি ও লোকেশন নিখুঁততার অগ্রাধিকার সিলেক্ট করুন।
           </Text>
 
           <View style={styles.modeSelector}>
@@ -238,7 +250,7 @@ export const SettingsScreen: React.FC = () => {
               activeOpacity={0.7}
             >
               <Share2 size={16} color={colors.textPrimary} />
-              <Text style={styles.exportBtnText}>লগ ডাটা ব্যাকআপ ব্যাকআপ</Text>
+              <Text style={styles.exportBtnText}>লগ ডাটা ব্যাকআপ</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -247,7 +259,7 @@ export const SettingsScreen: React.FC = () => {
               activeOpacity={0.7}
             >
               <Trash2 size={16} color={colors.danger} />
-              <Text style={styles.clearBtnText}>সব লগ মুছুন</Text>
+              <Text style={styles.clearBtnText}>সব লগ ও পরিচিতি মুছুন</Text>
             </TouchableOpacity>
           </View>
         </View>
