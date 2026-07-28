@@ -12,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as SMS from 'expo-sms';
 import { Law } from '../types';
+import { searchLaws } from '../db';
+import { SEED_LAWS } from '../db/seedData';
 import { colors } from '../theme/colors';
 import {
   ArrowLeft,
@@ -25,16 +27,38 @@ import {
 } from 'lucide-react-native';
 
 interface LawDetailScreenProps {
-  law: Law;
-  onBack: () => void;
+  route?: { params?: { law: Law } };
+  navigation?: any;
+  law?: Law;
+  onBack?: () => void;
 }
 
 export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
-  law,
-  onBack,
+  route,
+  navigation,
+  law: propLaw,
+  onBack: propOnBack,
 }) => {
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
+
+  const law = route?.params?.law || propLaw;
+
+  if (!law) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.errorText}>আইনের বিবরণ পাওয়া যায়নি।</Text>
+      </View>
+    );
+  }
+
+  const handleGoBack = () => {
+    if (navigation && navigation.canGoBack()) {
+      navigation.goBack();
+    } else if (propOnBack) {
+      propOnBack();
+    }
+  };
 
   const formattedText = `[আইনি অধিকার - ${law.act_name}]\n${law.section}: ${law.title_bn}\n\n${law.content_bn}\n\n(অধিকার অ্যাপ থেকে সংগৃহীত)`;
 
@@ -60,7 +84,6 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
         return;
       }
     } catch (e) {
-      // Fallback to SMS if Share modal is blocked or unavailable
       try {
         const isAvailable = await SMS.isAvailableAsync();
         if (isAvailable) {
@@ -72,6 +95,33 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
       } catch (smsErr) {
         console.error('Share fallback error:', smsErr);
       }
+    }
+  };
+
+  const handleKeywordPress = async (keyword: string) => {
+    try {
+      const dbMatches = await searchLaws(keyword);
+      let match = dbMatches.find((l) => l.id !== law.id);
+
+      if (!match) {
+        match = SEED_LAWS.find(
+          (l) =>
+            l.title_bn.includes(keyword) ||
+            l.content_bn.includes(keyword) ||
+            l.keywords.includes(keyword)
+        ) as Law | undefined;
+      }
+
+      if (match && navigation && navigation.push) {
+        navigation.push('LawDetail', { law: match });
+      } else {
+        Alert.alert(
+          `#${keyword}`,
+          `'${keyword}' সম্পর্কিত সংশ্লিষ্ট ধারা সরাসরি আইন তালিকায় দেখুন।`
+        );
+      }
+    } catch (err) {
+      console.error('Error opening related law:', err);
     }
   };
 
@@ -90,7 +140,7 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
     >
       {/* Navigation Header */}
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.backBtn} onPress={handleGoBack} activeOpacity={0.7}>
           <ArrowLeft size={20} color={colors.textPrimary} />
           <Text style={styles.backText}>ফিরে যান</Text>
         </TouchableOpacity>
@@ -160,7 +210,7 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
               ];
             } else {
               takeaways = [
-                'আইনি अधिकार প্রয়োগে শান্ত ও সতর্ক আচরণ বজায় রাখুন।',
+                'আইনি অধিকার প্রয়োগে শান্ত ও সতর্ক আচরণ বজায় রাখুন।',
                 'যেকোনো লিখিত স্টেটমেন্টে স্বাক্ষর করার পূর্বে মনযোগ সহকারে সম্পূর্ণ পাঠ করুন।',
                 'প্রয়োজনে সরকারি আইনি সহায়তা সংস্থা (Legal Aid) বা বাংলাদেশ বার কাউন্সিলের সাহায্য নিন।',
               ];
@@ -207,12 +257,7 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
                   <TouchableOpacity
                     key={idx}
                     style={styles.keywordPill}
-                    onPress={() => {
-                      Alert.alert(
-                        `#${keywordClean}`,
-                        `'${keywordClean}' সম্পর্কিত আইনের আরো বিস্তারিত জানার জন্য আইন ট্যাবে গিয়ে অনুসন্ধান করুন।`
-                      );
-                    }}
+                    onPress={() => handleKeywordPress(keywordClean)}
                     activeOpacity={0.7}
                   >
                     <Text style={styles.keywordText}>#{keywordClean}</Text>
@@ -240,6 +285,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  errorText: {
+    color: colors.danger,
+    fontSize: 16,
+    textAlign: 'center',
+    marginTop: 40,
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -254,6 +305,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingVertical: 4,
+    paddingRight: 8,
   },
   backText: {
     color: colors.textPrimary,
@@ -263,7 +316,7 @@ const styles = StyleSheet.create({
   actionGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   actionBtn: {
     flexDirection: 'row',
@@ -288,7 +341,7 @@ const styles = StyleSheet.create({
   headerBox: {
     backgroundColor: colors.surface,
     borderRadius: 14,
-    padding: 16,
+    padding: 18,
     borderWidth: 1,
     borderColor: colors.surfaceBorder,
     marginBottom: 16,
@@ -297,7 +350,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   categoryBadge: {
     flexDirection: 'row',
@@ -310,39 +363,44 @@ const styles = StyleSheet.create({
   },
   categoryText: {
     color: colors.primary,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.5,
   },
   sectionBadge: {
-    color: colors.accent,
+    color: colors.textSecondary,
     fontSize: 13,
-    fontWeight: '700',
-    fontFamily: 'monospace',
+    fontWeight: '600',
+    backgroundColor: colors.surfaceLight,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
   actTitle: {
     color: colors.textSecondary,
     fontSize: 13,
+    fontWeight: '600',
     marginBottom: 4,
   },
   lawTitle: {
     color: colors.textPrimary,
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '800',
     lineHeight: 28,
   },
   takeawaysCard: {
-    backgroundColor: colors.surfaceLight,
+    backgroundColor: 'rgba(234, 179, 8, 0.08)',
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: colors.warningGlow,
+    borderColor: 'rgba(234, 179, 8, 0.3)',
     marginBottom: 16,
   },
   takeawaysHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   takeawaysTitle: {
     color: colors.warning,
@@ -351,13 +409,13 @@ const styles = StyleSheet.create({
   },
   bulletItem: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 6,
+    marginBottom: 8,
+    gap: 8,
   },
   bulletDot: {
     color: colors.warning,
     fontSize: 14,
-    marginRight: 6,
+    fontWeight: 'bold',
   },
   bulletText: {
     color: colors.textSecondary,

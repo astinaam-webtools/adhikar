@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Modal,
 } from 'react-native';
 import { ShieldAlert } from 'lucide-react-native';
 import { Header } from '../components/Header';
@@ -14,7 +13,6 @@ import { LawCard } from '../components/LawCard';
 import { SearchBar } from '../components/SearchBar';
 import { QuickRightsCard } from '../components/QuickRightsCard';
 import { EmptyState } from '../components/EmptyState';
-import { LawDetailScreen } from './LawDetailScreen';
 import { useDebounce } from '../hooks/useDebounce';
 import { Law } from '../types';
 import { searchLaws } from '../db';
@@ -29,12 +27,15 @@ const CATEGORIES = [
   { key: 'general', label: 'সাধারণ' },
 ];
 
-export const LegalCorpusScreen: React.FC = () => {
+interface LegalCorpusScreenProps {
+  navigation?: any;
+}
+
+export const LegalCorpusScreen: React.FC<LegalCorpusScreenProps> = ({ navigation }) => {
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [laws, setLaws] = useState<Law[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedLaw, setSelectedLaw] = useState<Law | null>(null);
   const debouncedQuery = useDebounce(query, 300);
 
   const fetchLaws = async () => {
@@ -57,6 +58,12 @@ export const LegalCorpusScreen: React.FC = () => {
     fetchLaws();
   }, [debouncedQuery, selectedCategory]);
 
+  const handleOpenDetail = (law: Law) => {
+    if (navigation && navigation.navigate) {
+      navigation.navigate('LawDetail', { law });
+    }
+  };
+
   const renderHeader = () => (
     <View>
       {/* Quick Rights Card — only visible when not searching */}
@@ -68,19 +75,20 @@ export const LegalCorpusScreen: React.FC = () => {
     <View style={styles.container}>
       <Header subtitle="জরুরি মুহূর্তে আপনার আইনি সুরক্ষা ও সাংবিধানিক অধিকার" />
 
+      {/* Search & Category Filter Section */}
       <View style={styles.searchSection}>
         <SearchBar
           value={query}
           onChangeText={setQuery}
-          placeholder="অনুসন্ধান করুন (যেমন: ধারা ৫৪, রিমান্ড, গ্রেপ্তার)..."
+          placeholder="আইন, ধারা বা কিওয়ার্ড লিখুন (যেমন: ৫৪ ধারা, পরোয়ানা)..."
         />
 
         {/* Category Pills */}
         <FlatList
           horizontal
+          showsHorizontalScrollIndicator={false}
           data={CATEGORIES}
           keyExtractor={(item) => item.key}
-          showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pillsContainer}
           renderItem={({ item }) => {
             const active = selectedCategory === item.key;
@@ -110,7 +118,7 @@ export const LegalCorpusScreen: React.FC = () => {
           data={laws}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <LawCard law={item} onPressDetail={(l) => setSelectedLaw(l)} />
+            <LawCard law={item} onPressDetail={handleOpenDetail} />
           )}
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={renderHeader}
@@ -123,21 +131,6 @@ export const LegalCorpusScreen: React.FC = () => {
           }
         />
       )}
-
-      {/* Full-screen Law Detail Modal */}
-      <Modal
-        visible={!!selectedLaw}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        onRequestClose={() => setSelectedLaw(null)}
-      >
-        {selectedLaw && (
-          <LawDetailScreen
-            law={selectedLaw}
-            onBack={() => setSelectedLaw(null)}
-          />
-        )}
-      </Modal>
     </View>
   );
 };
