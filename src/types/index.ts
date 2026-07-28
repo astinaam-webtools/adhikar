@@ -39,6 +39,7 @@ export interface FAQ {
 
 export type RootTabParamList = {
   LegalCorpus: undefined;
+  Assistant: undefined;
   EmergencySOS: undefined;
   IncidentLogger: undefined;
   Contacts: undefined;

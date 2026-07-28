@@ -2,9 +2,10 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { BookOpen, AlertTriangle, FileText, Users, HelpCircle, Settings } from 'lucide-react-native';
+import { BookOpen, AlertTriangle, FileText, Users, HelpCircle, Settings, MessageCircle } from 'lucide-react-native';
 
 import { LegalCorpusScreen } from '../screens/LegalCorpusScreen';
+import { AssistantScreen } from '../screens/AssistantScreen';
 import { EmergencySOSScreen } from '../screens/EmergencySOSScreen';
 import { IncidentLoggerScreen } from '../screens/IncidentLoggerScreen';
 import { ContactsScreen } from '../screens/ContactsScreen';
@@ -46,6 +47,16 @@ function TabNavigator() {
           tabBarLabel: 'আইন',
           tabBarIcon: ({ color, size }) => (
             <BookOpen size={size || 20} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Assistant"
+        component={AssistantScreen}
+        options={{
+          tabBarLabel: 'সহায়ক',
+          tabBarIcon: ({ color, size }) => (
+            <MessageCircle size={size || 20} color={color} />
           ),
         }}
       />

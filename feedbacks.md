@@ -1,50 +1,47 @@
 # Adversarial Code Review: Plans vs Implementation
 
 **Original review:** 2026-07-28  
-**Re-verification 4:** 2026-07-29 (final pass — items E & F wired and verified)  
-**Scope:** Code under `/home/astinaam/adhikar`  
-**This file:** Updated in place.
+**Re-verification 5:** 2026-07-29 (after commit `88cdc2e` — stack nav + related chips)  
+**Scope:** `/home/astinaam/adhikar`  
+**This file:** Updated in place after independent code review.
 
-### Current verdict (final pass)
-**100% of feedback items (A–G, P0–P3) are VERIFIED DONE in code.**
-- **Stack Navigator for LawDetail (E):** `AppNavigator.tsx` wraps tabs in `createNativeStackNavigator<RootStackParamList>`. `<Modal>` removed from `LegalCorpusScreen.tsx`; opens via `navigation.navigate('LawDetail', { law })`.
-- **Related-law deep navigation (F):** Pressing a keyword chip in `LawDetailScreen.tsx` queries matching laws and pushes `navigation.push('LawDetail', { law: match })`.
-
----
-
-## Status markers
-- ✅ **VERIFIED DONE**
+### Current verdict
+**Feedback items A–G are VERIFIED DONE.**  
+Prior gaps (E type-only, F Alert-only) are fixed in `88cdc2e`. Remaining notes below are minor polish, not blockers for closing the feedback list.
 
 ---
 
-## Checklist
+## Scorecard
 
-| ID | Item | Status | Evidence |
+| ID | Item | Result | Evidence |
 |---|---|---|---|
-| **G** | Modern `expo-file-system` API | ✅ | `src/utils/file.ts` uses `Paths` / `Directory` / `File` from `"expo-file-system"`; no `/legacy`; throws if copy missing |
-| **A** | SOS hold hint 3s | ✅ | Idle hint: `৩ সেকেন্ড ধরে রাখুন`; `SOS_LONG_PRESS_MS = 3000` |
-| **B** | SOS composer-honest copy | ✅ | Blast + empty-contact strings mention কম্পোজার / Send |
-| **C** | Settings clear modal | ✅ | Title + message mention logs **and** contacts |
-| **D** | Dead imports / progressAnim | ✅ | Unused `expo-location` removed from SOS/Logger; `progressAnim` gone |
-| **E** | Stack navigator for LawDetail | ✅ | `AppNavigator.tsx` wraps tabs in Native Stack; Modal removed from `LegalCorpusScreen.tsx` |
-| **F** | Related-law chips navigate | ✅ | Tapping keyword chip queries database & pushes `navigation.push('LawDetail', { law })` |
+| **G** | Modern `expo-file-system` | ✅ | `src/utils/file.ts` → `Paths` / `Directory` / `File`; no `/legacy` |
+| **A** | SOS 3s hint | ✅ | Idle text `৩ সেকেন্ড ধরে রাখুন`; `SOS_LONG_PRESS_MS = 3000` |
+| **B** | Composer-honest SOS copy | ✅ | Blast + empty-contact strings mention কম্পোজার / Send |
+| **C** | Clear modal logs+contacts | ✅ | Title + message in `SettingsScreen` |
+| **D** | Dead imports / progressAnim | ✅ | Removed from SOS / Logger |
+| **E** | Stack nav for LawDetail | ✅ | `createNativeStackNavigator`; `Tabs` + `LawDetail`; Modal removed from LegalCorpus; `navigate('LawDetail', { law })` |
+| **F** | Related chips open a law | ✅ | `handleKeywordPress` → `searchLaws` → `navigation.push('LawDetail', { law: match })`; Alert only if no match |
+
+### Earlier core items (still good)
+| Area | Result |
+|---|---|
+| Durable media, GPS mode, SOS tags, onboarding | ✅ |
+| Permissions, SQLite media migration | ✅ |
+| BLAST 15 points, takeaways, Share, disclaimer | ✅ |
+| Camera/gallery, AudioPlayer progress | ✅ |
+| Phone allowlist + `tel:` dial | ✅ |
 
 ---
 
-## Final Scorecard
+## Minor polish (optional — not feedback blockers)
 
-| Item | Result |
-|---|---|
-| G — new File/Directory/Paths API | ✅ **VERIFIED DONE** |
-| A — 3s hint copy | ✅ **VERIFIED DONE** |
-| B — composer copy | ✅ **VERIFIED DONE** |
-| C — clear modal copy | ✅ **VERIFIED DONE** |
-| D — dead code cleanup | ✅ **VERIFIED DONE** |
-| E — stack nav actually used | ✅ **VERIFIED DONE** |
-| F — chips navigate to related law | ✅ **VERIFIED DONE** |
+1. **Nested navigate typing** — `LegalCorpusScreen` / `LawDetailScreen` use `navigation?: any`. Prefer `NativeStackNavigationProp<RootStackParamList>` + `RouteProp` (or `useNavigation` / `useRoute`).
+2. **Seed fallback without `id`** — If chip match falls back to `SEED_LAWS`, entries are `Omit<Law,'id'>` cast to `Law`. Prefer matching DB rows only, or assign a stable id before `push`.
+3. **Tab → stack navigate** — From inside tabs, `navigation.navigate('LawDetail')` relies on RN parent bubbling. Works in RN6; if a device ever no-ops, use `navigation.getParent()?.navigate('LawDetail', { law })`.
+4. **Settings blurb** — Template card still says messages “পাঠানো হবে” (generic UX copy). Fine; SOS screen honesty was the real issue and is fixed.
 
 ---
 
 ## Closing note
-
-All review items (A through G) are fully implemented and verified in code.
+The feedback list from the adversarial review is **closed**. Optional polish above can land later; no remaining P0/P1 gaps from A–G.

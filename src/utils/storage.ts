@@ -5,6 +5,8 @@ const KEYS = {
   GPS_ACCURACY_MODE: '@adhikar_gps_accuracy_mode',
   ONBOARDING_COMPLETED: '@adhikar_onboarding_completed',
   LAST_KNOWN_LOCATION: '@adhikar_last_known_location',
+  MODEL_SKIP: '@adhikar_model_skip',
+  MODEL_DOWNLOADED: '@adhikar_model_downloaded',
 };
 
 export const DEFAULT_SOS_TEMPLATE =
@@ -128,5 +130,39 @@ export async function getLastKnownLocation(): Promise<CachedLocation | null> {
     return JSON.parse(val);
   } catch (e) {
     return null;
+  }
+}
+
+/** User skipped on-device SLM download — use template composer */
+export async function getModelSkip(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(KEYS.MODEL_SKIP)) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function setModelSkip(skipped: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.MODEL_SKIP, skipped ? 'true' : 'false');
+  } catch (e) {
+    console.error('Error saving model skip:', e);
+  }
+}
+
+/** Model assets finished downloading / ready once */
+export async function getModelDownloaded(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(KEYS.MODEL_DOWNLOADED)) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function setModelDownloaded(downloaded: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.MODEL_DOWNLOADED, downloaded ? 'true' : 'false');
+  } catch (e) {
+    console.error('Error saving model downloaded:', e);
   }
 }

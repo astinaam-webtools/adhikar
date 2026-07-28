@@ -15,7 +15,7 @@ import { QuickRightsCard } from '../components/QuickRightsCard';
 import { EmptyState } from '../components/EmptyState';
 import { useDebounce } from '../hooks/useDebounce';
 import { Law } from '../types';
-import { searchLaws } from '../db';
+import { searchLawsSmart } from '../ai/retrieve';
 import { colors } from '../theme/colors';
 
 const CATEGORIES = [
@@ -41,7 +41,7 @@ export const LegalCorpusScreen: React.FC<LegalCorpusScreenProps> = ({ navigation
   const fetchLaws = async () => {
     setLoading(true);
     try {
-      const results = await searchLaws(debouncedQuery);
+      const results = await searchLawsSmart(debouncedQuery);
       if (selectedCategory === 'all') {
         setLaws(results);
       } else {

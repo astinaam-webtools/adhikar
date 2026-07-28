@@ -7,6 +7,7 @@ import { initDatabase } from './src/db';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { getOnboardingCompleted, setOnboardingCompleted } from './src/utils/storage';
+import { initSlmRuntime, isSlmNativeAvailable } from './src/ai/slm';
 import { colors } from './src/theme/colors';
 
 export default function App() {
@@ -17,6 +18,15 @@ export default function App() {
   useEffect(() => {
     async function prepare() {
       try {
+        // ExecuTorch init — never crash if native module missing (web / Expo Go)
+        try {
+          if (isSlmNativeAvailable()) {
+            initSlmRuntime();
+          }
+        } catch (slmErr) {
+          console.warn('[App] SLM init skipped:', slmErr);
+        }
+
         console.log('[App] Initializing Adhikar database...');
         await initDatabase();
         

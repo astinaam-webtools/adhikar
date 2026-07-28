@@ -104,12 +104,18 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
       let match = dbMatches.find((l) => l.id !== law.id);
 
       if (!match) {
-        match = SEED_LAWS.find(
+        const rawSeedMatch = SEED_LAWS.find(
           (l) =>
             l.title_bn.includes(keyword) ||
             l.content_bn.includes(keyword) ||
             l.keywords.includes(keyword)
-        ) as Law | undefined;
+        );
+        if (rawSeedMatch) {
+          match = {
+            id: `seed_${Math.random().toString(36).substring(2, 9)}`,
+            ...rawSeedMatch,
+          };
+        }
       }
 
       if (match && navigation && navigation.push) {
