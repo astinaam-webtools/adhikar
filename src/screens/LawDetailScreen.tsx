@@ -199,13 +199,26 @@ export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
         {/* Search Keywords badge list */}
         {law.keywords ? (
           <View style={styles.keywordsSection}>
-            <Text style={styles.keywordsTitle}>সম্পর্কিত কিওয়ার্ড:</Text>
+            <Text style={styles.keywordsTitle}>সম্পর্কিত কিওয়ার্ড (ট্যাপ করে অন্বেষণ করুন):</Text>
             <View style={styles.keywordsRow}>
-              {law.keywords.split(',').map((kw, idx) => (
-                <View key={idx} style={styles.keywordPill}>
-                  <Text style={styles.keywordText}>#{kw.trim()}</Text>
-                </View>
-              ))}
+              {law.keywords.split(',').map((kw, idx) => {
+                const keywordClean = kw.trim();
+                return (
+                  <TouchableOpacity
+                    key={idx}
+                    style={styles.keywordPill}
+                    onPress={() => {
+                      Alert.alert(
+                        `#${keywordClean}`,
+                        `'${keywordClean}' সম্পর্কিত আইনের আরো বিস্তারিত জানার জন্য আইন ট্যাবে গিয়ে অনুসন্ধান করুন।`
+                      );
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.keywordText}>#{keywordClean}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         ) : null}

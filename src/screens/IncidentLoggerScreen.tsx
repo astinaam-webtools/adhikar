@@ -11,7 +11,6 @@ import {
   Platform,
   Image,
 } from 'react-native';
-import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { Audio } from 'expo-av';
 import { Header } from '../components/Header';

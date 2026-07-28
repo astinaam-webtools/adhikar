@@ -1,14 +1,13 @@
-import * as FileSystem from 'expo-file-system/legacy';
+import { Paths, Directory, File } from 'expo-file-system';
 
-const EVIDENCE_DIR = `${FileSystem.documentDirectory}evidence/`;
+const evidenceDir = new Directory(Paths.document, 'evidence');
 
 /**
- * Ensure evidence directory exists
+ * Ensure evidence directory exists under app documents
  */
-async function ensureEvidenceDirExists(): Promise<void> {
-  const dirInfo = await FileSystem.getInfoAsync(EVIDENCE_DIR);
-  if (!dirInfo.exists) {
-    await FileSystem.makeDirectoryAsync(EVIDENCE_DIR, { intermediates: true });
+function ensureEvidenceDirExists(): void {
+  if (!evidenceDir.exists) {
+    evidenceDir.create({ intermediates: true, idempotent: true });
   }
 }
 
@@ -20,16 +19,18 @@ export async function saveMediaToDurableStorage(
   extension: 'jpg' | 'png' | 'm4a' | 'mp4'
 ): Promise<string> {
   try {
-    await ensureEvidenceDirExists();
-    const filename = `evidence_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${extension}`;
-    const destinationUri = `${EVIDENCE_DIR}${filename}`;
+    ensureEvidenceDirExists();
+    const filename = `evidence_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const destination = new File(evidenceDir, filename);
+    const source = new File(tempUri);
 
-    await FileSystem.copyAsync({
-      from: tempUri,
-      to: destinationUri,
-    });
+    source.copy(destination);
 
-    return destinationUri;
+    if (!destination.exists) {
+      throw new Error('Failed to copy media file to durable evidence storage');
+    }
+
+    return destination.uri;
   } catch (error) {
     console.error('Error saving media to durable storage:', error);
     throw error;
@@ -42,9 +43,9 @@ export async function saveMediaToDurableStorage(
 export async function deleteDurableMedia(uri: string | null | undefined): Promise<void> {
   if (!uri) return;
   try {
-    const fileInfo = await FileSystem.getInfoAsync(uri);
-    if (fileInfo.exists) {
-      await FileSystem.deleteAsync(uri, { idempotent: true });
+    const file = new File(uri);
+    if (file.exists) {
+      file.delete();
     }
   } catch (error) {
     console.error('Error deleting durable media:', error);

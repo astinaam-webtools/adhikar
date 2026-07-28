@@ -7,10 +7,8 @@ import {
   Alert,
   TouchableOpacity,
   Vibration,
-  Animated,
   Platform,
 } from 'react-native';
-import * as Location from 'expo-location';
 import * as SMS from 'expo-sms';
 import { Header } from '../components/Header';
 import { SOSButton } from '../components/SOSButton';
@@ -38,7 +36,6 @@ export const EmergencySOSScreen: React.FC = () => {
   const [sosSent, setSosSent] = useState<boolean>(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const holdTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     loadContacts();
@@ -56,11 +53,6 @@ export const EmergencySOSScreen: React.FC = () => {
   // --- SOS Long Press Handlers ---
   const handlePressIn = () => {
     setHoldProgress(0);
-    Animated.timing(progressAnim, {
-      toValue: 1,
-      duration: SOS_LONG_PRESS_MS,
-      useNativeDriver: false,
-    }).start();
 
     let elapsed = 0;
     const interval = 50;
@@ -81,11 +73,6 @@ export const EmergencySOSScreen: React.FC = () => {
       holdTimerRef.current = null;
     }
     setHoldProgress(0);
-    Animated.timing(progressAnim, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: false,
-    }).start();
   };
 
   const triggerSOS = async () => {
@@ -177,7 +164,7 @@ export const EmergencySOSScreen: React.FC = () => {
         <Text style={styles.holdHint}>
           {holdProgress > 0 && holdProgress < 1
             ? `ধরে রাখুন... ${Math.round(holdProgress * 100)}%`
-            : 'জরুরি এসওএস পাঠাতে বোতামটি ১.৫ সেকেন্ড ধরে রাখুন'}
+            : 'জরুরি এসওএস পাঠাতে বোতামটি ৩ সেকেন্ড ধরে রাখুন'}
         </Text>
 
         {/* "I'm Safe" Button — shown after SOS sent */}
@@ -218,13 +205,13 @@ export const EmergencySOSScreen: React.FC = () => {
               <View style={styles.blastInfo}>
                 <Send size={12} color={colors.primary} />
                 <Text style={styles.blastInfoText}>
-                  এসওএস সকল {contacts.length} জন পরিচিতিকে একসাথে পাঠানো হবে
+                  এসওএস কম্পোজারে সকল {contacts.length} নম্বর আগে থেকে যোগ হবে — Send চাপতে হবে
                 </Text>
               </View>
             </View>
           ) : (
             <Text style={styles.noContactText}>
-              কোনো জরুরি পরিচিতি নির্বাচন করা নেই। ৯৯৯ এ স্বয়ংক্রিয়ভাবে মেসেজ পাঠানো হবে।
+              কোনো জরুরি পরিচিতি নেই। কম্পোজারে ৯৯৯ খুলবে — Send চাপতে হবে।
             </Text>
           )}
         </View>

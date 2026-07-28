@@ -282,8 +282,8 @@ export const SettingsScreen: React.FC = () => {
       {/* Clear Confirmation Modal */}
       <ConfirmationModal
         visible={showClearModal}
-        title="সকল লগ মুছে ফেলা"
-        message="আপনি কি সকল সংরক্ষিত ঘটনার বিবরণ স্থায়ীভাবে মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।"
+        title="সব লগ ও পরিচিতি মুছে ফেলা"
+        message="আপনি কি সকল ঘটনার বিবরণ এবং জরুরি পরিচিতি স্থায়ীভাবে মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।"
         confirmText="স্থায়ীভাবে মুছুন"
         cancelText="বাতিল"
         variant="danger"

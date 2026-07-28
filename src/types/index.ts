@@ -45,3 +45,8 @@ export type RootTabParamList = {
   FAQ: undefined;
   Settings: undefined;
 };
+
+export type RootStackParamList = {
+  Tabs: undefined;
+  LawDetail: { law: Law };
+};
