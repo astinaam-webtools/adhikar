@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Adhikar",
+    "slug": "adhikar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#090D16"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Adhikar needs camera permission to capture photo evidence during incident logging.",
+        "NSMicrophoneUsageDescription": "Adhikar needs microphone permission to record offline voice memos during emergency incidents.",
+        "NSPhotoLibraryUsageDescription": "Adhikar needs gallery permission to attach incident photos."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#090D16"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "SEND_SMS",
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Adhikar needs your location to send emergency SOS distress alerts with precise GPS coordinates."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Adhikar needs gallery access to attach photo evidence to incident logs.",
+          "cameraPermission": "Adhikar needs camera access to take photo evidence."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Adhikar needs microphone access to record offline voice memos."
+        }
+      ]
+    ]
+  }
+}

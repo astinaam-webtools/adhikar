@@ -1,0 +1,363 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
+import * as SMS from 'expo-sms';
+import { Law } from '../types';
+import { colors } from '../theme/colors';
+import {
+  ArrowLeft,
+  Copy,
+  Share2,
+  ShieldAlert,
+  BookOpen,
+  CheckCircle,
+} from 'lucide-react-native';
+
+interface LawDetailScreenProps {
+  law: Law;
+  onBack: () => void;
+}
+
+export const LawDetailScreen: React.FC<LawDetailScreenProps> = ({
+  law,
+  onBack,
+}) => {
+  const insets = useSafeAreaInsets();
+  const [copied, setCopied] = useState(false);
+
+  const formattedText = `[আইনি অধিকার - ${law.act_name}]\n${law.section}: ${law.title_bn}\n\n${law.content_bn}\n\n(অধিকার অ্যাপ থেকে সংগৃহীত)`;
+
+  const handleCopy = async () => {
+    try {
+      await Clipboard.setStringAsync(formattedText);
+      setCopied(true);
+      Alert.alert('অনুলিপি সফল', 'আইনের বিবরণ টি ক্লিপবোর্ডে অনুলিপি করা হয়েছে।');
+      setTimeout(() => setCopied(false), 2000);
+    } catch (e) {
+      console.error('Copy error:', e);
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      const isAvailable = await SMS.isAvailableAsync();
+      if (isAvailable) {
+        await SMS.sendSMSAsync([], formattedText);
+      } else {
+        await Clipboard.setStringAsync(formattedText);
+        Alert.alert('ক্লিপবোর্ডে কপি করা হয়েছে', 'পাঠানোর জন্য যেকোনো মেসেজিং অ্যাপে পেস্ট করুন।');
+      }
+    } catch (e) {
+      console.error('Share error:', e);
+    }
+  };
+
+  return (
+    <View
+      style={[
+        styles.container,
+        { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 16) },
+      ]}
+    >
+      {/* Navigation Header */}
+      <View style={styles.topBar}>
+        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7}>
+          <ArrowLeft size={20} color={colors.textPrimary} />
+          <Text style={styles.backText}>ফিরে যান</Text>
+        </TouchableOpacity>
+
+        <View style={styles.actionGroup}>
+          <TouchableOpacity style={styles.actionBtn} onPress={handleCopy} activeOpacity={0.7}>
+            {copied ? (
+              <CheckCircle size={18} color={colors.primary} />
+            ) : (
+              <Copy size={18} color={colors.textPrimary} />
+            )}
+            <Text style={[styles.actionBtnText, copied && { color: colors.primary }]}>
+              {copied ? 'কপি হয়েছে' : 'কপি'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionBtn} onPress={handleShare} activeOpacity={0.7}>
+            <Share2 size={18} color={colors.textPrimary} />
+            <Text style={styles.actionBtnText}>শেয়ার</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        {/* Act & Section Header */}
+        <View style={styles.headerBox}>
+          <View style={styles.badgeRow}>
+            <View style={styles.categoryBadge}>
+              <BookOpen size={12} color={colors.primary} />
+              <Text style={styles.categoryText}>
+                {law.category ? law.category.toUpperCase() : 'GENERAL'}
+              </Text>
+            </View>
+            <Text style={styles.sectionBadge}>{law.section}</Text>
+          </View>
+
+          <Text style={styles.actTitle}>{law.act_name}</Text>
+          <Text style={styles.lawTitle}>{law.title_bn}</Text>
+        </View>
+
+        {/* Dynamic Citizen Quick Takeaways Box */}
+        {(() => {
+          let takeaways: string[] = law.rights_takeaways || [];
+          if (takeaways.length === 0) {
+            if (law.category === 'arrest') {
+              takeaways = [
+                'গ্রেপ্তার বা আটক করার সময় স্পষ্ট আইনি কারণ জানতে চাওয়ার সুযোগ রয়েছে।',
+                'কর্মকর্তার সুস্পষ্ট নাম ও ব্যাজ নম্বর পরিদর্শনের অনুরোধ করতে পারেন।',
+                'স্বাক্ষর করার আগে সম্পূর্ণ লিখিত বিবরণ পড়া ও আপত্তি জানানোর বিধান।',
+              ];
+            } else if (law.category === 'remand') {
+              takeaways = [
+                'রিমান্ডের পূর্বে ও পরে সরকারি ডাক্তারের মাধ্যমে বাধ্যতামূলক স্বাস্থ্য পরীক্ষা।',
+                'শারীরিক বা মানসিক নির্যাতন আইনত দণ্ডনীয় অপরাধ।',
+                'ম্যাজিস্ট্রেটের সামনে আইনজীবীর উপস্থিতিতে শারীরিক নির্যাতনের অভিযোগ জানানোর নিয়ম।',
+              ];
+            } else if (law.category === 'constitutional') {
+              takeaways = [
+                'সংবিধান আইনের সর্বোচ্চ ক্ষমতা এবং মৌলিক অধিকারের নিশ্চয়তা প্রদান করে।',
+                'আইনের আশ্রয় লাভ ও আইনানুযায়ী ব্যবহার লাভ প্রতিটি নাগরিকের অবিচ্ছেদ্য অধিকার।',
+                'জীবন ও ব্যক্তিগত স্বাধীনতা হতে কাউকে বেআইনিভাবে বঞ্চিত করা যাবে না।',
+              ];
+            } else if (law.category === 'cyber') {
+              takeaways = [
+                'আদালতের সুনির্দিষ্ট পরোয়ানা বা অনুমতি ছাড়া ব্যক্তিগত ডিভাইস তল্লাশি করা যাবে না।',
+                'সাইবার নিরাপত্তার নামে সাধারণ নাগরিকের গোপনীয়তার অধিকার ক্ষুণ্ন করা আইনবিরোধী।',
+              ];
+            } else {
+              takeaways = [
+                'আইনি অধিকার প্রয়োগে শান্ত ও সতর্ক আচরণ বজায় রাখুন।',
+                'যেকোনো লিখিত স্টেটমেন্টে স্বাক্ষর করার পূর্বে মনযোগ সহকারে সম্পূর্ণ পাঠ করুন।',
+                'প্রয়োজনে সরকারি আইনি সহায়তা সংস্থা (Legal Aid) বা বাংলাদেশ বার কাউন্সিলের সাহায্য নিন।',
+              ];
+            }
+          }
+
+          return (
+            <View style={styles.takeawaysCard}>
+              <View style={styles.takeawaysHeader}>
+                <ShieldAlert size={20} color={colors.warning} />
+                <Text style={styles.takeawaysTitle}>নাগরিক হিসেবে মূল অধিকারসমূহ</Text>
+              </View>
+              {takeaways.map((item, idx) => (
+                <View key={idx} style={styles.bulletItem}>
+                  <Text style={styles.bulletDot}>•</Text>
+                  <Text style={styles.bulletText}>{item}</Text>
+                </View>
+              ))}
+            </View>
+          );
+        })()}
+
+        {/* Full Text Body */}
+        <View style={styles.bodyBox}>
+          <Text style={styles.bodyHeading}>আইনের পূর্ণাঙ্গ পাঠ (অফলাইন সংস্করণ):</Text>
+          <Text style={styles.bodyContent}>{law.content_bn}</Text>
+        </View>
+
+        {/* Search Keywords badge list */}
+        {law.keywords ? (
+          <View style={styles.keywordsSection}>
+            <Text style={styles.keywordsTitle}>সম্পর্কিত কিওয়ার্ড:</Text>
+            <View style={styles.keywordsRow}>
+              {law.keywords.split(',').map((kw, idx) => (
+                <View key={idx} style={styles.keywordPill}>
+                  <Text style={styles.keywordText}>#{kw.trim()}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.surfaceBorder,
+    backgroundColor: colors.surface,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  backText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  actionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surfaceLight,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  actionBtnText: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  content: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  headerBox: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    marginBottom: 16,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  categoryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primaryGlow,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  categoryText: {
+    color: colors.primary,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  sectionBadge: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: 'monospace',
+  },
+  actTitle: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginBottom: 4,
+  },
+  lawTitle: {
+    color: colors.textPrimary,
+    fontSize: 20,
+    fontWeight: '700',
+    lineHeight: 28,
+  },
+  takeawaysCard: {
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.warningGlow,
+    marginBottom: 16,
+  },
+  takeawaysHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  takeawaysTitle: {
+    color: colors.warning,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  bulletItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 6,
+  },
+  bulletDot: {
+    color: colors.warning,
+    fontSize: 14,
+    marginRight: 6,
+  },
+  bulletText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    flex: 1,
+  },
+  bodyBox: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    marginBottom: 16,
+  },
+  bodyHeading: {
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  bodyContent: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    lineHeight: 26,
+  },
+  keywordsSection: {
+    marginTop: 8,
+  },
+  keywordsTitle: {
+    color: colors.textMuted,
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  keywordsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  keywordPill: {
+    backgroundColor: colors.surfaceLight,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  keywordText: {
+    color: colors.textSecondary,
+    fontSize: 11,
+  },
+});
