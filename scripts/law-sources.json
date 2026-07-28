@@ -1,0 +1,86 @@
+{
+  "baseUrl": "http://bdlaws.minlaw.gov.bd",
+  "sources": [
+    {
+      "slug": "crpc-50",
+      "actId": "75",
+      "act_name": "The Code of Criminal Procedure, 1898",
+      "section": "50",
+      "url": "http://bdlaws.minlaw.gov.bd/act-75/section-14469.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-75.html",
+      "category": "arrest"
+    },
+    {
+      "slug": "crpc-54",
+      "actId": "75",
+      "act_name": "The Code of Criminal Procedure, 1898",
+      "section": "54",
+      "url": "http://bdlaws.minlaw.gov.bd/act-75/section-14518.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-75.html",
+      "category": "arrest"
+    },
+    {
+      "slug": "crpc-61",
+      "actId": "75",
+      "act_name": "The Code of Criminal Procedure, 1898",
+      "section": "61",
+      "url": "http://bdlaws.minlaw.gov.bd/act-75/section-14525.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-75.html",
+      "category": "arrest"
+    },
+    {
+      "slug": "crpc-76",
+      "actId": "75",
+      "act_name": "The Code of Criminal Procedure, 1898",
+      "section": "76",
+      "url": "http://bdlaws.minlaw.gov.bd/act-75/section-14684.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-75.html",
+      "category": "arrest"
+    },
+    {
+      "slug": "crpc-167",
+      "actId": "75",
+      "act_name": "The Code of Criminal Procedure, 1898",
+      "section": "167",
+      "url": "http://bdlaws.minlaw.gov.bd/act-75/section-20861.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-75.html",
+      "category": "remand"
+    },
+    {
+      "slug": "const-31",
+      "actId": "367",
+      "act_name": "The Constitution of the People's Republic of Bangladesh",
+      "section": "31",
+      "url": "http://bdlaws.minlaw.gov.bd/act-367/section-24579.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-367.html",
+      "category": "constitutional"
+    },
+    {
+      "slug": "const-32",
+      "actId": "367",
+      "act_name": "The Constitution of the People's Republic of Bangladesh",
+      "section": "32",
+      "url": "http://bdlaws.minlaw.gov.bd/act-367/section-24580.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-367.html",
+      "category": "constitutional"
+    },
+    {
+      "slug": "const-33",
+      "actId": "367",
+      "act_name": "The Constitution of the People's Republic of Bangladesh",
+      "section": "33",
+      "url": "http://bdlaws.minlaw.gov.bd/act-367/section-24581.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-367.html",
+      "category": "constitutional"
+    },
+    {
+      "slug": "const-35",
+      "actId": "367",
+      "act_name": "The Constitution of the People's Republic of Bangladesh",
+      "section": "35",
+      "url": "http://bdlaws.minlaw.gov.bd/act-367/section-24583.html",
+      "actDetailsUrl": "http://bdlaws.minlaw.gov.bd/act-details-367.html",
+      "category": "constitutional"
+    }
+  ]
+}

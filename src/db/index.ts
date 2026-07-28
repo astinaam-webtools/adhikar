@@ -72,7 +72,8 @@ export async function initDatabase(): Promise<void> {
       title_bn TEXT NOT NULL,
       content_bn TEXT NOT NULL,
       keywords TEXT NOT NULL,
-      category TEXT DEFAULT 'general'
+      category TEXT DEFAULT 'general',
+      rights_takeaways TEXT
     );
 
     CREATE TABLE IF NOT EXISTS contacts (
@@ -119,6 +120,17 @@ export async function initDatabase(): Promise<void> {
     console.log('[DB] Migration check warning:', migErr);
   }
 
+  // Safe Migration: rights_takeaways on laws (JSON array string)
+  try {
+    const lawCols = await database.getAllAsync<{ name: string }>('PRAGMA table_info(laws)');
+    const lawColNames = lawCols.map((c) => c.name);
+    if (!lawColNames.includes('rights_takeaways')) {
+      await database.execAsync('ALTER TABLE laws ADD COLUMN rights_takeaways TEXT;');
+    }
+  } catch (migErr) {
+    console.log('[DB] Laws migration check warning:', migErr);
+  }
+
   // Seed Laws if table is empty
   const lawCountResult = await database.getFirstAsync<{ count: number }>(
     'SELECT COUNT(*) as count FROM laws'
@@ -128,9 +140,33 @@ export async function initDatabase(): Promise<void> {
     console.log('[DB] Seeding Bangladeshi legal corpus...');
     for (const law of SEED_LAWS) {
       const uuid = Crypto.randomUUID();
+      const takeawaysJson =
+        Array.isArray(law.rights_takeaways) && law.rights_takeaways.length > 0
+          ? JSON.stringify(law.rights_takeaways)
+          : null;
       await database.runAsync(
-        `INSERT INTO laws (id, act_name, section, title_bn, content_bn, keywords, category) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [uuid, law.act_name, law.section, law.title_bn, law.content_bn, law.keywords, law.category || 'general']
+        `INSERT INTO laws (id, act_name, section, title_bn, content_bn, keywords, category, rights_takeaways) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          uuid,
+          law.act_name,
+          law.section,
+          law.title_bn,
+          law.content_bn,
+          law.keywords,
+          law.category || 'general',
+          takeawaysJson,
+        ]
+      );
+    }
+  } else {
+    // Backfill takeaways for existing installs that predate the column
+    for (const law of SEED_LAWS) {
+      if (!Array.isArray(law.rights_takeaways) || law.rights_takeaways.length === 0) continue;
+      await database.runAsync(
+        `UPDATE laws SET rights_takeaways = ?
+         WHERE section = ? AND act_name = ?
+           AND (rights_takeaways IS NULL OR rights_takeaways = '')`,
+        [JSON.stringify(law.rights_takeaways), law.section, law.act_name]
       );
     }
   }
@@ -174,13 +210,43 @@ export async function initDatabase(): Promise<void> {
 // ------------------------------------
 // LAWS DB HELPERS
 // ------------------------------------
+type LawRow = Omit<Law, 'rights_takeaways'> & { rights_takeaways?: string | string[] | null };
+
+function mapLawRow(row: LawRow): Law {
+  let takeaways: string[] | undefined;
+  const raw = row.rights_takeaways;
+  if (Array.isArray(raw)) {
+    takeaways = raw;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        takeaways = parsed.filter((item): item is string => typeof item === 'string');
+      }
+    } catch {
+      takeaways = undefined;
+    }
+  }
+  return {
+    id: row.id,
+    act_name: row.act_name,
+    section: row.section,
+    title_bn: row.title_bn,
+    content_bn: row.content_bn,
+    keywords: row.keywords,
+    category: row.category,
+    rights_takeaways: takeaways,
+  };
+}
+
 export async function getAllLaws(): Promise<Law[]> {
   if (Platform.OS === 'web') {
     return memoryLaws;
   }
   const database = getDatabase();
   if (!database) return memoryLaws;
-  return await database.getAllAsync<Law>('SELECT * FROM laws ORDER BY section ASC');
+  const rows = await database.getAllAsync<LawRow>('SELECT * FROM laws ORDER BY section ASC');
+  return rows.map(mapLawRow);
 }
 
 export async function searchLaws(query: string): Promise<Law[]> {
@@ -204,7 +270,7 @@ export async function searchLaws(query: string): Promise<Law[]> {
 
   const searchPattern = `%${trimmed}%`;
   
-  return await database.getAllAsync<Law>(
+  const rows = await database.getAllAsync<LawRow>(
     `SELECT * FROM laws 
      WHERE LOWER(title_bn) LIKE ? 
         OR LOWER(content_bn) LIKE ? 
@@ -219,6 +285,7 @@ export async function searchLaws(query: string): Promise<Law[]> {
        END`,
     [searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern]
   );
+  return rows.map(mapLawRow);
 }
 
 // ------------------------------------

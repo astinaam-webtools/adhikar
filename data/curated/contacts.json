@@ -1,0 +1,17 @@
+[
+  {
+    "name": "জাতীয় জরুরি সেবা (National Emergency)",
+    "phone": "999",
+    "is_primary": true
+  },
+  {
+    "name": "ব্লাস্ট আইনি সহায়তা (BLAST Legal Aid)",
+    "phone": "01715830271",
+    "is_primary": false
+  },
+  {
+    "name": "আইন ও শালিশ কেন্দ্র (ASK Helpline)",
+    "phone": "01726454599",
+    "is_primary": false
+  }
+]
