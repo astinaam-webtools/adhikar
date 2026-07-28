@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Shield, WifiOff } from 'lucide-react-native';
+import { WifiOff } from 'lucide-react-native';
+import { BrandMark } from './BrandMark';
 import { colors } from '../theme/colors';
 
 interface HeaderProps {
@@ -17,7 +18,7 @@ export const Header: React.FC<HeaderProps> = ({ subtitle }) => {
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
           <View style={styles.iconContainer}>
-            <Shield size={24} color={colors.primary} />
+            <BrandMark size={24} />
           </View>
           <View>
             <Text style={styles.title}>অধিকার</Text>

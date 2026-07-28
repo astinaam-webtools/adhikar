@@ -5,12 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#090D16"
-    },
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.adhikar.app",
       "infoPlist": {
         "NSCameraUsageDescription": "Adhikar needs camera permission to capture photo evidence during incident logging.",
         "NSMicrophoneUsageDescription": "Adhikar needs microphone permission to record offline voice memos during emergency incidents.",
@@ -18,7 +16,9 @@
       }
     },
     "android": {
+      "package": "com.adhikar.app",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#090D16"
       },
       "permissions": [
@@ -32,7 +32,8 @@
       ]
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-dev-client",
@@ -65,7 +66,17 @@
         {
           "microphonePermission": "Adhikar needs microphone access to record offline voice memos."
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#090D16",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200
+        }
+      ],
+      "expo-sqlite",
+      "expo-status-bar"
     ]
   }
 }

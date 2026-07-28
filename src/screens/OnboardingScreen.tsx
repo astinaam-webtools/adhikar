@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Dimensions, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Shield, AlertTriangle, WifiOff } from 'lucide-react-native';
+import { AlertTriangle, WifiOff } from 'lucide-react-native';
+import { BrandMark } from '../components/BrandMark';
 import { colors } from '../theme/colors';
 
 const { width, height } = Dimensions.get('window');
@@ -15,7 +16,7 @@ const SLIDES = [
     id: '1',
     title: 'অধিকার — আপনার আইনি সুরক্ষা',
     subtitle: 'সংকটপূর্ণ মুহূর্তে আপনার আইনি এবং সাংবিধানিক অধিকার সম্পর্কে জানুন।',
-    icon: <Shield size={80} color={colors.primary} />,
+    icon: <BrandMark size={80} />,
   },
   {
     id: '2',

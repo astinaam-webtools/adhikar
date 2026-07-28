@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, Text, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Shield } from 'lucide-react-native';
+import { BrandMark } from './src/components/BrandMark';
 import { initDatabase } from './src/db';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { getOnboardingCompleted, setOnboardingCompleted } from './src/utils/storage';
 import { initSlmRuntime, isSlmNativeAvailable } from './src/ai/slm';
 import { colors } from './src/theme/colors';
+
+SplashScreen.preventAutoHideAsync().catch(() => {
+  /* ignore — may already be hidden on web / fast refresh */
+});
 
 export default function App() {
   const [isReady, setIsReady] = useState(false);
@@ -29,7 +34,7 @@ export default function App() {
 
         console.log('[App] Initializing Adhikar database...');
         await initDatabase();
-        
+
         // Check if onboarding completed previously
         const onboarded = await getOnboardingCompleted();
         setShowOnboarding(!onboarded);
@@ -39,6 +44,7 @@ export default function App() {
         setError('ডাটাবেজ প্রস্তুত করতে সমস্যা হয়েছে।');
       } finally {
         setIsReady(true);
+        await SplashScreen.hideAsync().catch(() => {});
       }
     }
 
@@ -54,7 +60,7 @@ export default function App() {
     return (
       <View style={styles.loadingContainer}>
         <View style={styles.logoBox}>
-          <Shield size={40} color={colors.primary} />
+          <BrandMark size={40} />
         </View>
         <Text style={styles.appName}>অধিকার</Text>
         <Text style={styles.appSub}>অফলাইন আইনি সুরক্ষা ও জরুরি এসওএস</Text>

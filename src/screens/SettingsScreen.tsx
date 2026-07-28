@@ -19,6 +19,8 @@ import {
   saveGPSMode,
   DEFAULT_SOS_TEMPLATE,
   GPSAccuracyMode,
+  setModelSkip,
+  setModelDownloaded,
 } from '../utils/storage';
 import { getLogs, getContacts, deleteLog, deleteContact } from '../db';
 import { generateLogReport } from '../utils/export';
@@ -34,8 +36,9 @@ import {
   Trash2,
   Share2,
   Check,
-  Shield,
+  Cpu,
 } from 'lucide-react-native';
+import { BrandMark } from '../components/BrandMark';
 
 export const SettingsScreen: React.FC = () => {
   const [template, setTemplate] = useState(DEFAULT_SOS_TEMPLATE);
@@ -264,10 +267,36 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
+        {/* Section 3b: On-device model */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Cpu size={20} color={colors.accent} />
+            <Text style={styles.cardTitle}>অন-ডিভাইস সহায়ক মডেল</Text>
+          </View>
+          <Text style={styles.cardSub}>
+            Qwen2.5 ০.৫বি মডেল এড়িয়ে গেলে বা পুনরায় ডাউনলোড করতে চাইলে নিচের বাটন ব্যবহার করুন।
+          </Text>
+          <TouchableOpacity
+            style={styles.exportBtn}
+            onPress={async () => {
+              await setModelSkip(false);
+              await setModelDownloaded(false);
+              Alert.alert(
+                'মডেল সেটআপ রিসেট',
+                'সহায়ক ট্যাবে গিয়ে আবার মডেল ডাউনলোড করতে পারবেন।'
+              );
+            }}
+            activeOpacity={0.7}
+          >
+            <RotateCcw size={16} color={colors.textPrimary} />
+            <Text style={styles.exportBtnText}>মডেল সেটআপ রিসেট</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Section 4: App Info & Disclaimer */}
         <View style={styles.infoCard}>
           <View style={styles.cardHeader}>
-            <Shield size={20} color={colors.primary} />
+            <BrandMark size={20} />
             <Text style={styles.infoTitle}>অধিকার (Adhikar) — v1.0.0</Text>
           </View>
           <Text style={styles.infoText}>

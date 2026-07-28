@@ -2,10 +2,13 @@
 
 ## Stack
 - App: **অধিকার (Adhikar)** — offline-first civic safety / legal SOS for Bangladesh (Expo + React Native + TypeScript)
-- Always target the **latest stable Expo SDK** (check `npm view expo version` / https://expo.dev/sdk before upgrading)
-- Current latest stable: **Expo SDK 57** (`expo@^57.0.0`, RN 0.86, React 19.2)
+- **Required SDK: Expo 57** (`expo@^57.0.0`) with React Native **0.86** and React **19.2.x** (see https://docs.expo.dev/versions/latest/)
+- Always prefer the **latest stable Expo SDK** when upgrading further (check `npm view expo version` / https://expo.dev/sdk)
 - Prefer `npx expo install <pkg>` so native module versions match the SDK
-- Pin `expo` to a SDK range (e.g. `^57.0.0`); avoid `"expo": "*"` in commits
+- Pin `expo` to `^57.0.0` (or the current SDK range); **never** leave `"expo": "*"` in commits
+- Align the tree with: `npx expo install expo@^57.0.0 --fix` then `npx expo-doctor`
+- Splash packaging uses `expo-splash-screen` (config plugin + runtime `preventAutoHideAsync` / `hideAsync`)
+- Store builds need `ios.bundleIdentifier` and `android.package` in `app.json` (e.g. `com.adhikar.app`)
 
 ## Product constraints
 - Offline-first: SQLite + AsyncStorage; no required network for core features
@@ -16,11 +19,22 @@
 ## Code layout
 - Entry: `App.tsx`
 - Screens: `src/screens/`
-- Components: `src/components/`
+- Components: `src/components/` (in-app logo: `BrandMark.tsx`)
+- Theme: `src/theme/colors.ts` (`#090D16` bg, `#10B981` primary)
+- Brand / build assets: `assets/` (see below)
 - DB: `src/db/` (`index.ts`, `seedData.ts`, `seedFAQ.ts`)
 - Utils: `src/utils/` (`sms.ts`, `storage.ts`, `file.ts`, `export.ts`)
 - Navigation: `src/navigation/AppNavigator.tsx`
 - Review notes: `feedbacks.md`
+
+## Brand assets
+- Source of truth: `assets/brand/logo-mark.svg` (shield mark; color via `currentColor`)
+- Build outputs (commit these): `assets/icon.png` (1024 opaque), `assets/adaptive-icon.png` (transparent FG, ~66% safe zone), `assets/splash-icon.png`, `assets/favicon.png`
+- Regenerate rasters: `npm run assets:generate` → `scripts/generate-brand-assets.mjs` (uses `sharp`)
+- Wire via `app.json`: `expo.icon`, `android.adaptiveIcon.foregroundImage`, `web.favicon`, and `expo-splash-screen` plugin (`backgroundColor: #090D16`)
+- In-app chrome uses SVG `BrandMark` (emerald); store icon uses white mark on `#090D16`
+- `android/` and `ios/` are gitignored — icon/splash apply on next prebuild / EAS / dev-client rebuild
+- Splash appearance is not reliable in Expo Go / plain `expo start` with `expo-dev-client`; verify on preview/production native builds
 
 ## Filesystem (expo-file-system)
 - Use the **new** API: `Paths`, `Directory`, `File` from `"expo-file-system"`
