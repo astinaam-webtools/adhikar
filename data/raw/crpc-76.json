@@ -1,0 +1,10 @@
+{
+  "sourceUrl": "local-cache:act-75.txt",
+  "fetchedAt": "2026-07-28T19:44:11.308Z",
+  "act_name": "The Code of Criminal Procedure, 1898",
+  "section": "76",
+  "raw_title": "Court may direct security to be taken",
+  "raw_content": "Any Court issuing a warrant for the arrest of any person may in its discretion direct by endorsement on the warrant that, if such person executes a bond with sufficient sureties for his attendance before the Court at a specified time and thereafter until otherwise directed by the Court, the officer to whom the warrant is directed shall take such security and shall release such person from custody.\n\n(2) The endorsement shall state-\n\n(a) the number of sureties;\n\n(b) the amount in which they and the person for whose arrest the warrant is issued, are to be respectively bound; and\n\n(c) the time at which he is to attend before the Court.",
+  "fetchMethod": "local-cache",
+  "category": "arrest"
+}

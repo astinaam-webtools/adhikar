@@ -100,7 +100,7 @@ Categories: `arrest` | `remand` | `constitutional` | `cyber` | `general`
 | `scripts/law-sources.json` | Allowlist of act/section URLs + slug + category hint |
 | `scripts/fetch-laws.mjs` | Fetch HTML from bdlaws, strip text, write `data/raw/` |
 | `scripts/generate-seed.mjs` | Read curated JSON → rewrite `SEED_LAWS` in `seedData.ts` |
-| `data/raw/` | Raw fetch output (`*.json` gitignored) |
+| `data/raw/*.json` | Last successful per-section fetch output (committed) |
 | `data/raw/_cache/` | Offline act dumps (committed) |
 | `data/curated/laws.json` | Human-edited corpus |
 | `data/curated/contacts.json` | Default emergency contacts |
