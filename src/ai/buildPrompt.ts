@@ -50,6 +50,12 @@ export function buildGroundedMessages(
   const replyLang =
     lang === 'en' ? 'English' : 'Bengali (বাংলা)';
 
+  const empty =
+    retrieval.laws.length === 0 && retrieval.faqs.length === 0;
+  const system = empty
+    ? `${SYSTEM_PROMPT}\nCONTEXT is EMPTY. Reply ONLY that you could not find a matching law; ask the user to rephrase or open Legal Corpus. Do not name any statute, section, or case.`
+    : SYSTEM_PROMPT;
+
   const userContent = `CONTEXT:
 ${formatContext(retrieval)}
 
@@ -60,7 +66,7 @@ USER_QUERY:
 ${query}`;
 
   return [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: system },
     { role: 'user', content: userContent },
   ];
 }

@@ -40,52 +40,56 @@ export function composeFallback(
   lang: AssistantLang
 ): AssistantReply {
   const outLang = replyLang(lang);
-  const citations = retrieval.laws.map((s) => s.law);
   const relatedFaq = retrieval.faqs[0]?.faq ?? null;
   const disclaimer = outLang === 'bn' ? DISCLAIMER_BN : DISCLAIMER_EN;
 
-  if (retrieval.confidence === 'low' || citations.length === 0) {
-    const text = `${outLang === 'bn' ? LOW_BN : LOW_EN}\n\n${disclaimer}`;
+  if (retrieval.confidence === 'low' || retrieval.laws.length === 0) {
     return {
-      text,
-      citations,
-      relatedFaq,
+      text: `${outLang === 'bn' ? LOW_BN : LOW_EN}\n\n${disclaimer}`,
+      citations: [],
+      relatedFaq: null,
       usedFallback: true,
       confidence: 'low',
       detectedLang: lang,
     };
   }
 
+  const citations = retrieval.laws.map((s) => s.law);
   const sections: string[] = [];
 
-  if (relatedFaq) {
-    if (outLang === 'en') {
-      sections.push(`From FAQ:\n${relatedFaq.answer_bn}`);
-    } else {
+  if (outLang === 'en') {
+    sections.push(
+      'Matched Bangladesh legal references (full text is in Bengali in Legal Corpus):'
+    );
+    for (const { law } of retrieval.laws.slice(0, 3)) {
+      sections.push(`• ${law.act_name} — ${law.section}: ${law.title_bn}`);
+    }
+    if (relatedFaq) {
+      sections.push(
+        `Related FAQ topic: ${relatedFaq.question_bn}\nOpen প্রশ্নোত্তর / Legal Corpus for the full Bengali answer.`
+      );
+    }
+  } else {
+    if (relatedFaq) {
       sections.push(relatedFaq.answer_bn);
     }
-  }
-
-  for (const { law } of retrieval.laws.slice(0, 3)) {
-    sections.push(`${law.act_name} — ${law.section}`);
-
-    if (law.rights_takeaways && law.rights_takeaways.length > 0) {
-      for (const t of law.rights_takeaways.slice(0, 3)) {
-        sections.push(`• ${t}`);
-      }
-    } else {
-      for (const line of bulletFromContent(law.content_bn, 2)) {
-        sections.push(`• ${line}`);
+    for (const { law } of retrieval.laws.slice(0, 3)) {
+      sections.push(`${law.act_name} — ${law.section}`);
+      if (law.rights_takeaways && law.rights_takeaways.length > 0) {
+        for (const t of law.rights_takeaways.slice(0, 3)) {
+          sections.push(`• ${t}`);
+        }
+      } else {
+        for (const line of bulletFromContent(law.content_bn, 2)) {
+          sections.push(`• ${line}`);
+        }
       }
     }
   }
 
-  if (citations.length > 0) {
-    const citeLabel = outLang === 'bn' ? 'সূত্র:' : 'Citations:';
-    const citeLines = citations.map((l) => `• ${l.act_name} — ${l.section}`);
-    sections.push(`${citeLabel}\n${citeLines.join('\n')}`);
-  }
-
+  const citeLabel = outLang === 'bn' ? 'সূত্র:' : 'Citations:';
+  const citeLines = citations.map((l) => `• ${l.act_name} — ${l.section}`);
+  sections.push(`${citeLabel}\n${citeLines.join('\n')}`);
   sections.push(disclaimer);
 
   return {

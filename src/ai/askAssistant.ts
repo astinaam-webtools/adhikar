@@ -14,12 +14,9 @@ export async function askAssistant(
   const { retrieval, messages, fallback } = await prepareAssistantQuery(query);
   const retrievedLaws = retrieval.laws.map((s) => s.law);
 
-  // Low confidence: prefer honest fallback; still attach any retrieval citations
+  // Low confidence: prefer honest fallback; do NOT reattach weak retrieval citations
   if (retrieval.confidence === 'low') {
-    return {
-      ...fallback,
-      citations: validateCitations(fallback.text, retrievedLaws),
-    };
+    return fallback;
   }
 
   if (generate) {

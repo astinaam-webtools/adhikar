@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,24 +7,34 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Download, SkipForward, Cpu, AlertCircle } from 'lucide-react-native';
-import { SlmHandle } from '../ai/slm';
+import { Download, SkipForward, Cpu, AlertCircle, RotateCcw } from 'lucide-react-native';
 import { setModelDownloaded, setModelSkip } from '../utils/storage';
 import { colors } from '../theme/colors';
 
+export type ModelSetupLlm = {
+  isReady: boolean;
+  downloadProgress: number;
+  error: string | null;
+};
+
 interface ModelSetupScreenProps {
-  llm: SlmHandle;
+  llm: ModelSetupLlm;
+  downloading: boolean;
+  onStartDownload: () => void;
   onReady: () => void;
   onSkip: () => void;
 }
 
 export const ModelSetupScreen: React.FC<ModelSetupScreenProps> = ({
   llm,
+  downloading,
+  onStartDownload,
   onReady,
   onSkip,
 }) => {
   const insets = useSafeAreaInsets();
   const progressPct = Math.round(Math.min(1, Math.max(0, llm.downloadProgress)) * 100);
+  const hasError = !!llm.error;
 
   useEffect(() => {
     if (llm.isReady) {
@@ -45,14 +55,14 @@ export const ModelSetupScreen: React.FC<ModelSetupScreenProps> = ({
 
       <Text style={styles.title}>অন-ডিভাইস সহায়ক মডেল</Text>
       <Text style={styles.subtitle}>
-        Qwen2.5 (০.৫বি) কোয়ান্টাইজড মডেল ডাউনলোড করুন — সম্পূর্ণ অফলাইন। ইন্টারনেট শুধু প্রথমবার ডাউনলোডে লাগবে (~৩০০–৪০০ এমবি)।
+        Qwen2.5 (০.৫বি) কোয়ান্টাইজড মডেল — সম্পূর্ণ অফলাইন। ইন্টারনেট শুধু প্রথমবার ডাউনলোডে লাগবে (~৩০০–৪০০ এমবি)।
       </Text>
 
-      {llm.error ? (
+      {hasError ? (
         <View style={styles.errorBox}>
           <AlertCircle size={18} color={colors.danger} />
           <Text style={styles.errorText}>
-            মডেল লোডে সমস্যা হয়েছে। টেমপ্লেট উত্তর দিয়ে চালিয়ে যেতে পারেন।
+            {llm.error || 'মডেল লোডে সমস্যা হয়েছে।'} টেমপ্লেট উত্তর দিয়ে চালিয়ে যেতে পারেন।
           </Text>
         </View>
       ) : null}
@@ -60,7 +70,7 @@ export const ModelSetupScreen: React.FC<ModelSetupScreenProps> = ({
       <View style={styles.progressCard}>
         {llm.isReady ? (
           <Text style={styles.progressLabel}>মডেল প্রস্তুত ✓</Text>
-        ) : (
+        ) : downloading && !hasError ? (
           <>
             <View style={styles.progressRow}>
               <Download size={16} color={colors.accent} />
@@ -73,12 +83,29 @@ export const ModelSetupScreen: React.FC<ModelSetupScreenProps> = ({
               </Text>
             </View>
             <View style={styles.barTrack}>
-              <View style={[styles.barFill, { width: `${progressPct}%` }]} />
+              <View style={[styles.barFill, { width: `${Math.max(progressPct, 4)}%` }]} />
             </View>
             <ActivityIndicator color={colors.primary} style={{ marginTop: 12 }} />
           </>
+        ) : (
+          <Text style={styles.progressLabel}>
+            ডাউনলোড শুরু করতে নিচের বাটনে ট্যাপ করুন।
+          </Text>
         )}
       </View>
+
+      {!llm.isReady && (!downloading || hasError) ? (
+        <TouchableOpacity style={styles.downloadBtn} onPress={onStartDownload} activeOpacity={0.8}>
+          {hasError ? (
+            <RotateCcw size={18} color={colors.white} />
+          ) : (
+            <Download size={18} color={colors.white} />
+          )}
+          <Text style={styles.downloadText}>
+            {hasError ? 'আবার চেষ্টা করুন' : 'মডেল ডাউনলোড করুন'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
 
       <TouchableOpacity style={styles.skipBtn} onPress={handleSkip} activeOpacity={0.8}>
         <SkipForward size={18} color={colors.textSecondary} />
@@ -86,7 +113,7 @@ export const ModelSetupScreen: React.FC<ModelSetupScreenProps> = ({
       </TouchableOpacity>
 
       <Text style={styles.hint}>
-        এড়িয়ে গেলেও আইন/প্রশ্নোত্তর থেকে সূত্রসহ উত্তর পাবেন; শুধু জেনারেটিভ পলিশ থাকবে না।
+        এড়িয়ে গেলেও আইন/প্রশ্নোত্তর থেকে সূত্রসহ উত্তর পাবেন; শুধু জেনারেটিভ পলিশ থাকবে না। সেটিংস থেকে পরে মডেল চালু করতে পারবেন।
       </Text>
     </View>
   );
@@ -172,6 +199,23 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: colors.primary,
     borderRadius: 4,
+  },
+  downloadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    width: '100%',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  downloadText: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: '700',
   },
   skipBtn: {
     flexDirection: 'row',

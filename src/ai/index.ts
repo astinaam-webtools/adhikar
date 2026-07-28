@@ -20,7 +20,6 @@ export {
 export { validateCitations } from './validateCitations';
 export { prepareAssistantQuery } from './assistant';
 export { askAssistant } from './askAssistant';
-export { askAssistant } from './askAssistant';
 export {
   isSlmNativeAvailable,
   initSlmRuntime,

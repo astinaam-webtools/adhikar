@@ -9,14 +9,16 @@ export type SlmHandle = {
   downloadProgress: number;
   error: string | null;
   response: string;
+  preventLoad: boolean;
+  setPreventLoad: (v: boolean) => void;
   generate: (messages: SlmMessage[] | ChatMessage[]) => Promise<string | null>;
 };
 
-type UseLLMFn = (props: { model: unknown }) => {
+type UseLLMFn = (props: { model: unknown; preventLoad?: boolean }) => {
   isReady: boolean;
   isGenerating: boolean;
   downloadProgress: number;
-  error: string | null;
+  error: unknown;
   response: string;
   generate: (messages: SlmMessage[]) => Promise<string>;
 };
@@ -56,16 +58,10 @@ try {
   packageIsAvailable = false;
 }
 
-/**
- * True when native ExecuTorch modules loaded (not web / Expo Go without native binary).
- */
 export function isSlmNativeAvailable(): boolean {
   return packageIsAvailable;
 }
 
-/**
- * Call once from App.tsx. Never throws; returns whether init succeeded.
- */
 export function initSlmRuntime(): boolean {
   if (initAttempted) return initSucceeded;
   initAttempted = true;
@@ -86,48 +82,48 @@ export function initSlmRuntime(): boolean {
   return initSucceeded;
 }
 
-const STUB_GENERATE = async (): Promise<string | null> => null;
-
-function useStubSlm(): SlmHandle {
-  return {
-    isReady: false,
-    isGenerating: false,
-    downloadProgress: 0,
-    error: null,
-    response: '',
-    generate: STUB_GENERATE,
-  };
+function stringifyError(err: unknown): string | null {
+  if (err == null) return null;
+  if (typeof err === 'string') return err;
+  if (err instanceof Error) return err.message;
+  try {
+    const anyErr = err as { message?: string };
+    if (anyErr.message) return String(anyErr.message);
+  } catch {
+    /* ignore */
+  }
+  return String(err);
 }
 
-function useNativeSlm(): SlmHandle {
-  const llm = useLLMFn!({ model: modelPreset });
+/**
+ * Native ExecuTorch hook. Call ONLY from a component that mounts when
+ * `isSlmNativeAvailable()` is true (never branch stub vs native inside one hook).
+ */
+export function useAdhikarLLM(options?: { preventLoad?: boolean }): Omit<
+  Exclude<SlmHandle, never>,
+  'preventLoad' | 'setPreventLoad'
+> & { rawPreventLoad?: boolean } {
+  if (!useLLMFn || !modelPreset) {
+    throw new Error('[slm] useAdhikarLLM requires native ExecuTorch — guard with isSlmNativeAvailable()');
+  }
+  const preventLoad = options?.preventLoad ?? false;
+  const llm = useLLMFn({ model: modelPreset, preventLoad });
 
   return {
     isReady: !!llm.isReady,
     isGenerating: !!llm.isGenerating,
     downloadProgress: typeof llm.downloadProgress === 'number' ? llm.downloadProgress : 0,
-    error: llm.error ?? null,
+    error: stringifyError(llm.error),
     response: llm.response ?? '',
     generate: async (messages) => {
       try {
         const result = await llm.generate(messages as SlmMessage[]);
-        const text = (result && String(result).trim()) || (llm.response || '').trim();
-        return text.length > 0 ? text : null;
+        const text = result && String(result).trim();
+        return text && text.length > 0 ? text : null;
       } catch (e) {
         console.warn('[slm] generate failed:', e);
         return null;
       }
     },
   };
-}
-
-/**
- * Hook wrapping ExecuTorch useLLM, or a stub when native module is missing.
- * Branch is stable for the process lifetime (module load), so Rules of Hooks hold.
- */
-export function useAdhikarLLM(): SlmHandle {
-  if (!packageIsAvailable || !useLLMFn || !modelPreset) {
-    return useStubSlm();
-  }
-  return useNativeSlm();
 }

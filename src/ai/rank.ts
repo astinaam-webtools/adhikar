@@ -1,4 +1,5 @@
 import { Law, FAQ } from '../types';
+import { mapBanglaDigits } from './digits';
 
 export type ScoredLaw = { law: Law; score: number };
 export type ScoredFAQ = { faq: FAQ; score: number };
@@ -9,6 +10,30 @@ export type RetrievalResult = {
 };
 
 export const HIGH_CONFIDENCE_THRESHOLD = 8;
+
+const STOP_TOKENS = new Set([
+  'to',
+  'or',
+  'in',
+  'on',
+  'is',
+  'my',
+  'the',
+  'a',
+  'an',
+  'of',
+  'for',
+  'and',
+  'ki',
+  'ke',
+  'er',
+  'section',
+  'dara',
+  'ধারা',
+  'dhara',
+  'article',
+  'অনুচ্ছেদ',
+]);
 
 const INTENT_CATEGORY_BOOST: Record<
   string,
@@ -33,21 +58,39 @@ const INTENT_FAQ_BOOST: Record<string, Partial<Record<FAQ['category'], number>>>
   general_rights: { rights: 3, general: 2 },
 };
 
-function mapBanglaDigits(text: string): string {
-  return text.replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d).toString());
-}
-
 function fieldHaystack(...parts: (string | undefined | null)[]): string {
   return mapBanglaDigits(parts.filter(Boolean).join(' ').toLowerCase());
+}
+
+function tokenMatches(haystack: string, token: string): boolean {
+  const t = token.toLowerCase();
+  if (!t || STOP_TOKENS.has(t)) return false;
+  if (t.length <= 2) {
+    // Short tokens: whole-word only
+    const re = new RegExp(`(?:^|\\s)${escapeRe(t)}(?:\\s|$)`);
+    return re.test(haystack);
+  }
+  if (t.length === 3) {
+    const re = new RegExp(`(?:^|\\s)${escapeRe(t)}(?:\\s|$)`);
+    return re.test(haystack);
+  }
+  return haystack.includes(t);
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function countTokenHits(haystack: string, tokens: string[]): number {
   let hits = 0;
   for (const token of tokens) {
-    if (token.length < 2) continue;
-    if (haystack.includes(token.toLowerCase())) hits += 1;
+    if (tokenMatches(haystack, token)) hits += 1;
   }
   return hits;
+}
+
+function extractSectionNumbers(tokens: string[]): string[] {
+  return tokens.filter((t) => /^\d{1,4}$/.test(t));
 }
 
 function scoreLaw(law: Law, expanded: string[], intent: string | null): number {
@@ -58,15 +101,39 @@ function scoreLaw(law: Law, expanded: string[], intent: string | null): number {
   const contentText = fieldHaystack(law.content_bn);
   const takeawaysText = fieldHaystack(...(law.rights_takeaways ?? []));
 
+  const sectionNums = extractSectionNumbers(expanded);
   let score = 0;
-  score += countTokenHits(sectionText, expanded) * 5;
-  score += countTokenHits(titleText, expanded) * 4;
-  score += countTokenHits(keywordsText, expanded) * 3;
-  score += countTokenHits(actText, expanded) * 2;
-  score += countTokenHits(contentText, expanded) * 1;
-  score += countTokenHits(takeawaysText, expanded) * 2;
+  let lexicalHits = 0;
 
-  if (intent && law.category) {
+  const secHits = countTokenHits(sectionText, expanded);
+  const titleHits = countTokenHits(titleText, expanded);
+  const kwHits = countTokenHits(keywordsText, expanded);
+  const actHits = countTokenHits(actText, expanded);
+  const contentHits = countTokenHits(contentText, expanded);
+  const takeHits = countTokenHits(takeawaysText, expanded);
+
+  lexicalHits = secHits + titleHits + kwHits + actHits + contentHits + takeHits;
+
+  // Prefer exact section number match when query has a number
+  if (sectionNums.length > 0) {
+    const sectionHasNum = sectionNums.some((n) => tokenMatches(sectionText, n));
+    if (sectionHasNum) {
+      score += 12;
+    } else {
+      // Bare "ধারা"/"section" without matching number: weak only
+      score += Math.min(secHits, 1);
+    }
+  } else {
+    score += secHits * 5;
+  }
+
+  score += titleHits * 4;
+  score += kwHits * 3;
+  score += actHits * 2;
+  score += contentHits * 1;
+  score += takeHits * 2;
+
+  if (intent && law.category && lexicalHits > 0) {
     const boost = INTENT_CATEGORY_BOOST[intent]?.[law.category];
     if (boost) score += boost;
   }
@@ -80,11 +147,16 @@ function scoreFaq(faq: FAQ, expanded: string[], intent: string | null): number {
   const related = fieldHaystack(faq.related_sections);
 
   let score = 0;
-  score += countTokenHits(q, expanded) * 4;
-  score += countTokenHits(related, expanded) * 3;
-  score += countTokenHits(a, expanded) * 2;
+  const qHits = countTokenHits(q, expanded);
+  const rHits = countTokenHits(related, expanded);
+  const aHits = countTokenHits(a, expanded);
+  const lexicalHits = qHits + rHits + aHits;
 
-  if (intent) {
+  score += qHits * 4;
+  score += rHits * 3;
+  score += aHits * 2;
+
+  if (intent && lexicalHits > 0) {
     const boost = INTENT_FAQ_BOOST[intent]?.[faq.category];
     if (boost) score += boost;
   }
@@ -100,13 +172,13 @@ export function rankCorpus(
 ): RetrievalResult {
   const scoredLaws: ScoredLaw[] = laws
     .map((law) => ({ law, score: scoreLaw(law, expanded, intent) }))
-    .filter((s) => s.score > 0)
+    .filter((s) => s.score >= 3)
     .sort((a, b) => b.score - a.score)
     .slice(0, 4);
 
   const scoredFaqs: ScoredFAQ[] = faqs
     .map((faq) => ({ faq, score: scoreFaq(faq, expanded, intent) }))
-    .filter((s) => s.score > 0)
+    .filter((s) => s.score >= 3)
     .sort((a, b) => b.score - a.score)
     .slice(0, 2);
 

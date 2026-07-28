@@ -10,7 +10,6 @@ export type IntentKey =
 type IntentRule = {
   intent: IntentKey;
   anyOf: string[];
-  requireAll?: string[];
   weight: number;
 };
 
@@ -18,7 +17,6 @@ const RULES: IntentRule[] = [
   {
     intent: 'women_arrest',
     anyOf: ['নারী', 'women', 'woman', 'nari', 'mohila', 'মহিলা'],
-    requireAll: undefined,
     weight: 10,
   },
   {
@@ -43,7 +41,7 @@ const RULES: IntentRule[] = [
   },
   {
     intent: 'badge_id',
-    anyOf: ['badge', 'ব্যাজ', 'identity', 'পরিচয়পত্র', 'namplate', 'নেমপ্লেট', 'id'],
+    anyOf: ['badge', 'ব্যাজ', 'identity', 'পরিচয়পত্র', 'namplate', 'নেমপ্লেট'],
     weight: 7,
   },
   {
@@ -55,6 +53,8 @@ const RULES: IntentRule[] = [
     intent: 'arrest',
     anyOf: [
       'arrest',
+      'arrested',
+      'arresting',
       'greftar',
       'greptar',
       'গ্রেপ্তার',
@@ -89,6 +89,27 @@ const RULES: IntentRule[] = [
   },
 ];
 
+function hasSearchSignal(set: Set<string>): boolean {
+  return (
+    set.has('search') ||
+    set.has('তল্লাশি') ||
+    set.has('talaashi') ||
+    set.has('talashi') ||
+    set.has('ঘাটাঘাটি')
+  );
+}
+
+function hasArrestSignal(set: Set<string>): boolean {
+  return (
+    set.has('arrest') ||
+    set.has('গ্রেপ্তার') ||
+    set.has('গ্রেফতার') ||
+    set.has('greftar') ||
+    set.has('atok') ||
+    set.has('আটক')
+  );
+}
+
 /** Match expanded tokens to the strongest intent, or null if none. */
 export function detectIntent(expanded: string[]): string | null {
   const set = new Set(expanded.map((t) => t.toLowerCase()));
@@ -98,37 +119,20 @@ export function detectIntent(expanded: string[]): string | null {
     const hits = rule.anyOf.filter((t) => set.has(t.toLowerCase())).length;
     if (hits === 0) continue;
 
-    // women_arrest needs an arrest/search signal when possible
-    if (rule.intent === 'women_arrest') {
-      const hasArrestOrSearch =
-        set.has('arrest') ||
-        set.has('গ্রেপ্তার') ||
-        set.has('greftar') ||
-        set.has('search') ||
-        set.has('তল্লাশি') ||
-        set.has('talaashi') ||
-        set.has('গ্রেফতার');
-      if (!hasArrestOrSearch && hits < 2) {
-        // still allow if women + rights-ish query is weak; prefer when co-occurring
-      }
+    if (rule.intent === 'women_arrest' && !hasArrestSignal(set) && !hasSearchSignal(set)) {
+      continue;
     }
 
-    // phone_search / home_search: boost when search-related tokens present
-    let score = hits * rule.weight;
+    // Score once per matched rule (do not multiply by synonym hit count)
+    let score = rule.weight + Math.min(hits, 2);
+
     if (
       (rule.intent === 'phone_search' || rule.intent === 'home_search') &&
-      (set.has('search') ||
-        set.has('তল্লাশি') ||
-        set.has('talaashi') ||
-        set.has('check') ||
-        set.has('ঘাটাঘাটি'))
+      hasSearchSignal(set)
     ) {
       score += 6;
     }
-    if (
-      rule.intent === 'women_arrest' &&
-      (set.has('arrest') || set.has('গ্রেপ্তার') || set.has('greftar') || set.has('search'))
-    ) {
+    if (rule.intent === 'women_arrest' && (hasArrestSignal(set) || hasSearchSignal(set))) {
       score += 8;
     }
 

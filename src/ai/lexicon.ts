@@ -2,6 +2,8 @@
 export const LEXICON: Record<string, string[]> = {
   arrest: [
     'arrest',
+    'arrested',
+    'arresting',
     'greftar',
     'greptar',
     'গ্রেপ্তার',
@@ -17,7 +19,6 @@ export const LEXICON: Record<string, string[]> = {
     'talashi',
     'তল্লাশি',
     'তল্লাসী',
-    'check',
     'ghata',
     'ঘাটাঘাটি',
   ],
@@ -36,7 +37,6 @@ export const LEXICON: Record<string, string[]> = {
   badge: [
     'badge',
     'ব্যাজ',
-    'id',
     'identity',
     'পরিচয়',
     'পরিচয়পত্র',
@@ -84,11 +84,32 @@ export const LEXICON: Record<string, string[]> = {
   ],
   women: ['women', 'woman', 'নারী', 'nari', 'mohila', 'মহিলা', 'lady'],
   home: ['home', 'house', 'বাসা', 'basha', 'ghor', 'ঘর', 'residence', 'বাড়ি'],
-  blast: ['blast', 'ব্লাস্ট', 'guidelines', '১৫', '15'],
-  magistrate: ['magistrate', 'ম্যাজিস্ট্রেট', 'court', 'আদালত', 'adalat'],
+  blast: ['blast', 'ব্লাস্ট', 'guidelines'],
+  magistrate: ['magistrate', 'ম্যাজিস্ট্রেট', 'আদালত', 'adalat'],
   torture: ['torture', 'নির্যাতন', 'nirjaton', 'beating', 'মারধর'],
   bail: ['bail', 'জামিন', 'jamin', 'anticipatory'],
 };
+
+/** Tokens that must not trigger synonym expansion (too generic / noisy). */
+const NO_EXPAND = new Set([
+  'check',
+  'court',
+  'id',
+  '15',
+  '১৫',
+  'to',
+  'or',
+  'in',
+  'on',
+  'is',
+  'my',
+  'the',
+  'a',
+  'an',
+  'of',
+  'for',
+  'and',
+]);
 
 const TOKEN_TO_GROUP = new Map<string, string>();
 for (const [canonical, synonyms] of Object.entries(LEXICON)) {
@@ -98,17 +119,19 @@ for (const [canonical, synonyms] of Object.entries(LEXICON)) {
   }
 }
 
-/** Expand tokens with all lexicon synonyms for matched groups (deduped). */
+/** Expand tokens with lexicon synonyms (deduped). Skips ultra-generic tokens. */
 export function expandTokens(tokens: string[]): string[] {
   const out = new Set<string>();
   for (const token of tokens) {
     const lower = token.toLowerCase();
     out.add(lower);
+    if (NO_EXPAND.has(lower) || /^\d{1,2}$/.test(lower)) continue;
     const group = TOKEN_TO_GROUP.get(lower);
     if (group) {
       out.add(group);
       for (const syn of LEXICON[group]) {
-        out.add(syn.toLowerCase());
+        const s = syn.toLowerCase();
+        if (!NO_EXPAND.has(s)) out.add(s);
       }
     }
   }

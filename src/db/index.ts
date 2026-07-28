@@ -249,41 +249,72 @@ export async function getAllLaws(): Promise<Law[]> {
   return rows.map(mapLawRow);
 }
 
+function mapBanglaDigitsLocal(text: string): string {
+  const map: Record<string, string> = {
+    '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+    '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+  };
+  return text.replace(/[০-৯]/g, (d) => map[d] ?? d);
+}
+
+function toBanglaDigitsLocal(text: string): string {
+  const map = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  return text.replace(/[0-9]/g, (d) => map[Number(d)] ?? d);
+}
+
+function splitLettersAndDigitsLocal(text: string): string {
+  return text
+    .replace(/([\p{L}\p{M}])(\d)/gu, '$1 $2')
+    .replace(/(\d)([\p{L}\p{M}])/gu, '$1 $2');
+}
+
 export async function searchLaws(query: string): Promise<Law[]> {
   const trimmed = query.trim().toLowerCase();
-  
+  const ascii = splitLettersAndDigitsLocal(mapBanglaDigitsLocal(trimmed));
+  const bangla = toBanglaDigitsLocal(ascii);
+
   if (Platform.OS === 'web') {
     if (!trimmed) return memoryLaws;
-    return memoryLaws.filter(
-      (l) =>
-        l.title_bn.toLowerCase().includes(trimmed) ||
-        l.content_bn.toLowerCase().includes(trimmed) ||
-        l.act_name.toLowerCase().includes(trimmed) ||
-        l.section.toLowerCase().includes(trimmed) ||
-        l.keywords.toLowerCase().includes(trimmed)
-    );
+    return memoryLaws.filter((l) => {
+      const hay = splitLettersAndDigitsLocal(
+        mapBanglaDigitsLocal(
+          `${l.title_bn} ${l.content_bn} ${l.act_name} ${l.section} ${l.keywords}`.toLowerCase()
+        )
+      );
+      return hay.includes(ascii) || hay.includes(trimmed);
+    });
   }
 
   const database = getDatabase();
   if (!database) return memoryLaws;
   if (!trimmed) return getAllLaws();
 
-  const searchPattern = `%${trimmed}%`;
-  
+  const patterns = Array.from(
+    new Set([`%${trimmed}%`, `%${ascii}%`, `%${bangla}%`])
+  );
+  const primary = `%${ascii}%`;
+  const likeClause = patterns
+    .map(
+      () =>
+        `(LOWER(title_bn) LIKE ? OR LOWER(content_bn) LIKE ? OR LOWER(act_name) LIKE ? OR LOWER(section) LIKE ? OR LOWER(keywords) LIKE ?)`
+    )
+    .join(' OR ');
+  const params: string[] = [];
+  for (const p of patterns) {
+    params.push(p, p, p, p, p);
+  }
+  params.push(primary, primary);
+
   const rows = await database.getAllAsync<LawRow>(
     `SELECT * FROM laws 
-     WHERE LOWER(title_bn) LIKE ? 
-        OR LOWER(content_bn) LIKE ? 
-        OR LOWER(act_name) LIKE ? 
-        OR LOWER(section) LIKE ? 
-        OR LOWER(keywords) LIKE ?
+     WHERE ${likeClause}
      ORDER BY 
        CASE 
          WHEN LOWER(section) LIKE ? THEN 1 
          WHEN LOWER(title_bn) LIKE ? THEN 2 
          ELSE 3 
        END`,
-    [searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern]
+    params
   );
   return rows.map(mapLawRow);
 }

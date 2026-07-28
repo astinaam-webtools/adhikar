@@ -1,5 +1,5 @@
-/** Romanized Bengali / Banglish markers (not plain English synonyms). */
-const BANGLISH_MARKERS = new Set([
+/** Strong Romanized Bengali / Banglish markers (not plain English). */
+const BANGLISH_STRONG = new Set([
   'greftar',
   'greptar',
   'talaashi',
@@ -25,16 +25,21 @@ const BANGLISH_MARKERS = new Set([
   'onucched',
   'dara',
   'dhara',
-  'hole',
   'korbo',
-  'kore',
-  'kora',
   'kivabe',
   'kemon',
   'jabo',
   'thakbe',
   'parbe',
-  'pare',
+  'lagbe',
+  'chaile',
+]);
+
+/** Weak particles — need another strong marker or ≥2 weak hits. */
+const BANGLISH_WEAK = new Set([
+  'hole',
+  'kore',
+  'kora',
   'nai',
   'ache',
   'ami',
@@ -42,11 +47,10 @@ const BANGLISH_MARKERS = new Set([
   'ki',
   'kisu',
   'hobe',
-  'lagbe',
   'dite',
-  'chaile',
   'asse',
   'ase',
+  'pare',
 ]);
 
 const BENGALI_RE = /[\u0980-\u09FF]/;
@@ -62,7 +66,8 @@ export function detectLang(query: string): 'bn' | 'banglish' | 'en' {
 
   if (tokens.length === 0) return 'en';
 
-  const hits = tokens.filter((t) => BANGLISH_MARKERS.has(t)).length;
-  if (hits >= 1) return 'banglish';
+  const strong = tokens.filter((t) => BANGLISH_STRONG.has(t)).length;
+  const weak = tokens.filter((t) => BANGLISH_WEAK.has(t)).length;
+  if (strong >= 1 || weak >= 2) return 'banglish';
   return 'en';
 }

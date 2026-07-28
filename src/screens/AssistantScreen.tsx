@@ -18,13 +18,15 @@ import {
   AlertTriangle,
   Sparkles,
 } from 'lucide-react-native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../components/Header';
 import { LawDetailScreen } from './LawDetailScreen';
 import { ModelSetupScreen } from './ModelSetupScreen';
 import { askAssistant } from '../ai/askAssistant';
-import { isSlmNativeAvailable, useAdhikarLLM, SlmHandle } from '../ai/slm';
+import { isSlmNativeAvailable, useAdhikarLLM } from '../ai/slm';
 import { AssistantReply } from '../ai/composeFallback';
-import { Law } from '../types';
+import { Law, RootTabParamList } from '../types';
 import {
   getModelSkip,
   getModelDownloaded,
@@ -55,17 +57,25 @@ type ChatBubble = {
   streaming?: boolean;
 };
 
-interface AssistantScreenProps {
-  navigation?: any;
-}
+type Nav = BottomTabScreenProps<RootTabParamList, 'Assistant'>['navigation'];
+
+type LlmApi = {
+  isReady: boolean;
+  isGenerating: boolean;
+  downloadProgress: number;
+  error: string | null;
+  generate: (
+    messages: { role: 'system' | 'user' | 'assistant'; content: string }[]
+  ) => Promise<string | null>;
+};
 
 function AssistantChat({
   navigation,
   llm,
   useSlm,
 }: {
-  navigation?: any;
-  llm: SlmHandle | null;
+  navigation?: Nav;
+  llm: LlmApi | null;
   useSlm: boolean;
 }) {
   const insets = useSafeAreaInsets();
@@ -74,18 +84,6 @@ function AssistantChat({
   const [sending, setSending] = useState(false);
   const [detailLaw, setDetailLaw] = useState<Law | null>(null);
   const listRef = useRef<FlatList<ChatBubble>>(null);
-  const streamTargetId = useRef<string | null>(null);
-
-  // Stream tokens into the latest assistant bubble when available
-  useEffect(() => {
-    if (!llm || !streamTargetId.current || !llm.response) return;
-    const id = streamTargetId.current;
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === id ? { ...m, text: llm.response, streaming: llm.isGenerating } : m
-      )
-    );
-  }, [llm?.response, llm?.isGenerating]);
 
   const scrollToEnd = () => {
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
@@ -110,19 +108,18 @@ function AssistantChat({
           streaming: true,
         },
       ]);
-      streamTargetId.current = assistantId;
       scrollToEnd();
 
       try {
         const generate =
           useSlm && llm?.isReady
-            ? (msgs: Parameters<NonNullable<Parameters<typeof askAssistant>[1]>>[0]) =>
-                llm.generate(msgs)
+            ? async (
+                msgs: { role: 'system' | 'user' | 'assistant'; content: string }[]
+              ) => llm.generate(msgs)
             : undefined;
 
         const reply: AssistantReply = await askAssistant(trimmed, generate);
 
-        streamTargetId.current = null;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -138,7 +135,6 @@ function AssistantChat({
         );
       } catch (e) {
         console.error('[Assistant] ask failed:', e);
-        streamTargetId.current = null;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -160,9 +156,7 @@ function AssistantChat({
   );
 
   const openSos = () => {
-    if (navigation?.navigate) {
-      navigation.navigate('EmergencySOS');
-    }
+    navigation?.navigate('EmergencySOS');
   };
 
   const renderMessage = ({ item }: { item: ChatBubble }) => {
@@ -297,16 +291,23 @@ function AssistantChat({
   );
 }
 
-function AssistantWithSlm({
+/** Calls useAdhikarLLM — only mount when native SLM is available. */
+function SlmSession({
   navigation,
   showSetup,
+  preventLoad,
+  forceTemplates,
+  onStartDownload,
   onSetupDone,
 }: {
-  navigation?: any;
+  navigation?: Nav;
   showSetup: boolean;
+  preventLoad: boolean;
+  forceTemplates: boolean;
+  onStartDownload: () => void;
   onSetupDone: (mode: 'ready' | 'skip') => void;
 }) {
-  const llm = useAdhikarLLM();
+  const llm = useAdhikarLLM({ preventLoad });
 
   useEffect(() => {
     if (llm.isReady) {
@@ -314,52 +315,110 @@ function AssistantWithSlm({
     }
   }, [llm.isReady]);
 
+  const handleReady = useCallback(() => onSetupDone('ready'), [onSetupDone]);
+  const handleSkip = useCallback(() => onSetupDone('skip'), [onSetupDone]);
+
+  // Skip mid-download: show templates but keep this hook mounted until load settles
+  if (forceTemplates) {
+    return <AssistantChat navigation={navigation} llm={null} useSlm={false} />;
+  }
+
   if (showSetup && !llm.isReady) {
     return (
       <ModelSetupScreen
         llm={llm}
-        onReady={() => onSetupDone('ready')}
-        onSkip={() => onSetupDone('skip')}
+        downloading={!preventLoad}
+        onStartDownload={onStartDownload}
+        onReady={handleReady}
+        onSkip={handleSkip}
       />
     );
   }
 
+  return <AssistantChat navigation={navigation} llm={llm} useSlm={llm.isReady} />;
+}
+
+function AssistantWithSlm({
+  navigation,
+  showSetup,
+  onSetupDone,
+}: {
+  navigation?: Nav;
+  showSetup: boolean;
+  onSetupDone: (mode: 'ready' | 'skip') => void;
+}) {
+  const [preventLoad, setPreventLoad] = useState(showSetup);
+  const [sessionKey, setSessionKey] = useState(0);
+  const [forceTemplates, setForceTemplates] = useState(false);
+
+  const startDownload = useCallback(() => {
+    setPreventLoad(false);
+    setSessionKey((k) => k + 1);
+  }, []);
+
+  const handleSetupDone = useCallback(
+    (mode: 'ready' | 'skip') => {
+      if (mode === 'skip') {
+        // Do not remount / flip preventLoad — keep useLLM alive until blur
+        setForceTemplates(true);
+      }
+      onSetupDone(mode);
+    },
+    [onSetupDone]
+  );
+
   return (
-    <AssistantChat
+    <SlmSession
+      key={`slm-${sessionKey}-${preventLoad ? 'idle' : 'load'}`}
       navigation={navigation}
-      llm={llm}
-      useSlm={llm.isReady}
+      showSetup={showSetup}
+      preventLoad={preventLoad}
+      forceTemplates={forceTemplates}
+      onStartDownload={startDownload}
+      onSetupDone={handleSetupDone}
     />
   );
 }
 
-export const AssistantScreen: React.FC<AssistantScreenProps> = ({ navigation }) => {
+export const AssistantScreen: React.FC<{ navigation?: Nav }> = ({ navigation }) => {
   const native = isSlmNativeAvailable();
   const [booting, setBooting] = useState(true);
   const [skipped, setSkipped] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [setupDismissed, setSetupDismissed] = useState(false);
+  // After in-session skip, stay on templates without unmounting SLM until blur/focus reloads prefs
+  const [sessionSkip, setSessionSkip] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const [skip, dl] = await Promise.all([getModelSkip(), getModelDownloaded()]);
-      if (!cancelled) {
-        setSkipped(skip);
-        setDownloaded(dl);
-        setBooting(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const reloadModelPrefs = useCallback(async () => {
+    const [skip, dl] = await Promise.all([getModelSkip(), getModelDownloaded()]);
+    setSkipped(skip);
+    setDownloaded(dl);
+    if (!skip && !dl) {
+      setSetupDismissed(false);
+      setSessionSkip(false);
+    }
+    setBooting(false);
   }, []);
 
-  const handleSetupDone = (mode: 'ready' | 'skip') => {
-    if (mode === 'skip') setSkipped(true);
+  useEffect(() => {
+    reloadModelPrefs();
+  }, [reloadModelPrefs]);
+
+  useFocusEffect(
+    useCallback(() => {
+      reloadModelPrefs();
+    }, [reloadModelPrefs])
+  );
+
+  const handleSetupDone = useCallback((mode: 'ready' | 'skip') => {
+    if (mode === 'skip') {
+      setSessionSkip(true);
+      setSetupDismissed(true);
+      return;
+    }
     if (mode === 'ready') setDownloaded(true);
     setSetupDismissed(true);
-  };
+  }, []);
 
   if (booting) {
     return (
@@ -370,9 +429,14 @@ export const AssistantScreen: React.FC<AssistantScreenProps> = ({ navigation }) 
     );
   }
 
-  const needsSetup = native && !skipped && !downloaded && !setupDismissed;
+  const needsSetup = native && !skipped && !downloaded && !setupDismissed && !sessionSkip;
 
-  if (native && !skipped) {
+  // Cold start with skip persisted: templates only (no native mount)
+  if (native && skipped && !sessionSkip) {
+    return <AssistantChat navigation={navigation} llm={null} useSlm={false} />;
+  }
+
+  if (native && (!skipped || sessionSkip)) {
     return (
       <AssistantWithSlm
         navigation={navigation}
