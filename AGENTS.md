@@ -10,7 +10,7 @@
 - Splash packaging uses `expo-splash-screen` (config plugin + runtime `preventAutoHideAsync` / `hideAsync`)
 - Store builds need `ios.bundleIdentifier` and `android.package` in `app.json` (e.g. `com.adhikar.app`)
 - EAS: `eas.json` preview/development use `android.buildType: "apk"` for sideload; `minSdkVersion` 33 (ExecuTorch / Android 13+)
-- `react-native-executorch@0.9.x` docs list RN through **0.85**; Expo 57 is RN **0.86** — native compile may still work (CMake gate is `>= 0.80`) but is upstream-undocumented; keep free-tier builds scarce until one green Gradle run
+- `react-native-executorch@0.9.x` docs list RN through **0.85**; Expo 57 is RN **0.86** — Android native linking is **disabled** via `react-native.config.js` until upstream supports 0.86 (avoids silent launch crashes). Assistant uses offline ranking fallback on Android. iOS still links when built.
 
 ## Product constraints
 - Offline-first: SQLite + AsyncStorage; no required network for core features

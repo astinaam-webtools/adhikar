@@ -28,11 +28,21 @@ let modelPreset: unknown = null;
 let initExecutorchFn: ((config: { resourceFetcher: unknown }) => void) | null = null;
 let ExpoResourceFetcherRef: unknown = null;
 let packageIsAvailable = false;
+let nativeLoadAttempted = false;
 let initAttempted = false;
 let initSucceeded = false;
 
-try {
-  if (Platform.OS !== 'web') {
+/** Lazy-load native ExecuTorch — avoids pulling it into the critical launch path. */
+function ensureNativeLoaded(): boolean {
+  if (nativeLoadAttempted) return packageIsAvailable;
+  nativeLoadAttempted = true;
+
+  if (Platform.OS === 'web') {
+    packageIsAvailable = false;
+    return false;
+  }
+
+  try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const executorch = require('react-native-executorch');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -50,23 +60,24 @@ try {
       !!initExecutorchFn &&
       !!ExpoResourceFetcherRef &&
       executorch.isAvailable !== false;
+  } catch (e) {
+    console.warn('[slm] react-native-executorch unavailable:', e);
+    useLLMFn = null;
+    modelPreset = null;
+    packageIsAvailable = false;
   }
-} catch (e) {
-  console.warn('[slm] react-native-executorch unavailable:', e);
-  useLLMFn = null;
-  modelPreset = null;
-  packageIsAvailable = false;
+  return packageIsAvailable;
 }
 
 export function isSlmNativeAvailable(): boolean {
-  return packageIsAvailable;
+  return ensureNativeLoaded();
 }
 
 export function initSlmRuntime(): boolean {
   if (initAttempted) return initSucceeded;
   initAttempted = true;
 
-  if (!packageIsAvailable || !initExecutorchFn || !ExpoResourceFetcherRef) {
+  if (!ensureNativeLoaded() || !initExecutorchFn || !ExpoResourceFetcherRef) {
     initSucceeded = false;
     return false;
   }
@@ -103,7 +114,7 @@ export function useAdhikarLLM(options?: { preventLoad?: boolean }): Omit<
   Exclude<SlmHandle, never>,
   'preventLoad' | 'setPreventLoad'
 > & { rawPreventLoad?: boolean } {
-  if (!useLLMFn || !modelPreset) {
+  if (!ensureNativeLoaded() || !useLLMFn || !modelPreset) {
     throw new Error('[slm] useAdhikarLLM requires native ExecuTorch — guard with isSlmNativeAvailable()');
   }
   const preventLoad = options?.preventLoad ?? false;
