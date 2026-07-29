@@ -46,10 +46,13 @@
           },
           "android": {
             "newArchEnabled": true,
-            "minSdkVersion": 33
+            "minSdkVersion": 33,
+            "kotlinVersion": "2.3.0",
+            "reactNativeArchitectures": ["arm64-v8a"]
           }
         }
       ],
+      "./plugins/withAndroidKotlinToolchain",
       [
         "expo-location",
         {

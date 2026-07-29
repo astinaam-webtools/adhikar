@@ -35,9 +35,9 @@ Keep `react-native.config.js` excluding ExecuTorch on Android. Do not init any L
 ### A — Dependencies & config
 1. `npx expo install expo-litert-lm` (Expo Modules autolinking — **do not** add as `app.json` config plugin; package has no `app.plugin.js`)
 2. Keep `minSdkVersion` 33 (≥31 required by LiteRT Android)
-3. **Android native linking is currently disabled** (`react-native.config.js` + `expo.autolinking.exclude`) because Expo module registration loads LiteRT/MediaPipe JNI at process start and crashed launch on device. Re-enable only with a deferred-JNI patch + device logcat.
-4. When re-enabling: set `kotlinVersion` **2.3.0** + pin `classpath('org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0')` (see git history / OfflineAid toolchain) — `litertlm-android:0.11.0` needs Kotlin 2.3 metadata.
-5. Document model size / RAM in AGENTS.md
+3. Patch `expo-litert-lm` Android (`patches/` via `patch-package`): Expo module shell has no LiteRT field types; `LiteRtLmRuntime` loaded with `Class.forName` only on `loadModelAsync`. Drop MediaPipe Tasks GenAI. Do **not** set `ExperimentalFlags` in module `init`.
+4. `kotlinVersion` **2.3.0** + `plugins/withAndroidKotlinToolchain.js` classpath pin + `reactNativeArchitectures: ["arm64-v8a"]`.
+5. Default JS backend **CPU** (`src/ai/litert/runtime.ts`). Document model size / RAM in AGENTS.md.
 
 ### B — Model catalog + download
 1. `src/ai/litert/catalog.ts` — model id, filename, HTTPS URL, expected size, min RAM note

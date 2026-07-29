@@ -10,7 +10,8 @@
     "laws:fetch": "node scripts/fetch-laws.mjs",
     "laws:fetch:cache": "node scripts/fetch-laws.mjs --cache-only",
     "laws:generate": "node scripts/generate-seed.mjs",
-    "assets:generate": "node scripts/generate-brand-assets.mjs"
+    "assets:generate": "node scripts/generate-brand-assets.mjs",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.7",
@@ -47,15 +48,9 @@
   "devDependencies": {
     "@babel/core": "^7.25.0",
     "@types/react": "~19.2.4",
+    "patch-package": "^8.0.1",
     "sharp": "^0.35.3",
     "typescript": "~6.0.3"
   },
-  "private": true,
-  "expo": {
-    "autolinking": {
-      "exclude": [
-        "expo-litert-lm"
-      ]
-    }
-  }
+  "private": true
 }

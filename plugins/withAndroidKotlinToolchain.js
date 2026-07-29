@@ -1,13 +1,11 @@
-const { withProjectBuildGradle } = require('expo/config-plugins');
+const {
+  withProjectBuildGradle,
+  withGradleProperties,
+} = require('expo/config-plugins');
 
 /**
- * expo-build-properties kotlinVersion updates Expo's version catalog / ext
- * (stdlib, ksp lookup), but Expo 57's root build.gradle still resolves
- * `classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')` without a version,
- * so library modules keep compiling with Kotlin 2.1.x.
- *
- * litertlm-android 0.11.0 ships Kotlin 2.3 metadata, so the Gradle plugin
- * itself must be 2.3.0+. Same approach as OfflineAid's toolchain plugin.
+ * litertlm-android 0.11.0 needs Kotlin 2.3 metadata + matching Gradle plugin.
+ * expo-build-properties kotlinVersion alone leaves an unversioned classpath on 2.1.x.
  */
 const KOTLIN_CLASSPATH =
   "classpath('org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0')";
@@ -21,7 +19,7 @@ function replaceOnce(contents, pattern, replacement) {
   return contents.replace(pattern, replacement);
 }
 
-module.exports = function withAndroidKotlinToolchain(config) {
+function withKotlinClasspath(config) {
   return withProjectBuildGradle(config, (config) => {
     let contents = config.modResults.contents;
     contents = replaceOnce(
@@ -32,4 +30,25 @@ module.exports = function withAndroidKotlinToolchain(config) {
     config.modResults.contents = contents;
     return config;
   });
+}
+
+/** LiteRT-LM native libs are arm64-only for this integration. */
+function withArm64Only(config) {
+  return withGradleProperties(config, (config) => {
+    const key = 'reactNativeArchitectures';
+    const value = 'arm64-v8a';
+    const existing = config.modResults.find((item) => item.type === 'property' && item.key === key);
+    if (existing) {
+      existing.value = value;
+    } else {
+      config.modResults.push({ type: 'property', key, value });
+    }
+    return config;
+  });
+}
+
+module.exports = function withAndroidKotlinToolchain(config) {
+  config = withKotlinClasspath(config);
+  config = withArm64Only(config);
+  return config;
 };
