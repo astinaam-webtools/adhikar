@@ -10,8 +10,9 @@
 - Splash packaging uses `expo-splash-screen` (config plugin + runtime `preventAutoHideAsync` / `hideAsync`)
 - Store builds need `ios.bundleIdentifier` and `android.package` in `app.json` (e.g. `com.adhikar.app`)
 - EAS: `eas.json` preview/development use `android.buildType: "apk"` for sideload; `minSdkVersion` 33 (ExecuTorch / Android 13+)
-- `react-native-executorch@0.9.x` docs list RN through **0.85**; Expo 57 is RN **0.86** — Android native linking is **disabled** via `react-native.config.js` until upstream supports 0.86 (avoids silent launch crashes). Assistant uses offline ranking fallback on Android. iOS still links when built.
-- On-device generation on Android: **`expo-litert-lm` + Gemma 4 E2B** (`.litertlm` from HuggingFace `litert-community`). See `docs/litert-gemma-plan.md` and `src/ai/litert/`.
+- `react-native-executorch@0.9.x` docs list RN through **0.85**; Expo 57 is RN **0.86** — Android native linking is **disabled** via `react-native.config.js` (avoids silent launch crashes).
+- `expo-litert-lm` Android native linking is also **disabled** (`react-native.config.js` + `package.json` `expo.autolinking.exclude`) — registering the module loads `liblitertlm_jni` / MediaPipe at process start and caused instant launch crashes on device. JS adapter in `src/ai/litert/` remains; Assistant uses offline ranking until a safer load path is verified with logcat.
+- See `docs/litert-gemma-plan.md` for the intended Gemma 4 E2B path.
 
 ## Product constraints
 - Offline-first: SQLite + AsyncStorage; no required network for core features
