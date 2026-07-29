@@ -24,13 +24,14 @@ import { Header } from '../components/Header';
 import { LawDetailScreen } from './LawDetailScreen';
 import { ModelSetupScreen } from './ModelSetupScreen';
 import { askAssistant } from '../ai/askAssistant';
-import { isSlmNativeAvailable, useAdhikarLLM } from '../ai/slm';
+import { useLiteRtSession } from '../ai/litert';
 import { AssistantReply } from '../ai/composeFallback';
 import { Law, RootTabParamList } from '../types';
 import {
   getModelSkip,
   getModelDownloaded,
   setModelDownloaded,
+  setModelSkip,
 } from '../utils/storage';
 import { colors } from '../theme/colors';
 
@@ -291,103 +292,85 @@ function AssistantChat({
   );
 }
 
-/** Calls useAdhikarLLM — only mount when native SLM is available. */
-function SlmSession({
+/** LiteRT-backed Assistant: one session hook owned by the screen. */
+function LiteRtAssistantBody({
   navigation,
+  session,
   showSetup,
-  preventLoad,
-  forceTemplates,
-  onStartDownload,
   onSetupDone,
 }: {
   navigation?: Nav;
+  session: ReturnType<typeof useLiteRtSession>;
   showSetup: boolean;
-  preventLoad: boolean;
-  forceTemplates: boolean;
-  onStartDownload: () => void;
   onSetupDone: (mode: 'ready' | 'skip') => void;
 }) {
-  const llm = useAdhikarLLM({ preventLoad });
+  const [forceTemplates, setForceTemplates] = useState(false);
 
   useEffect(() => {
-    if (llm.isReady) {
+    if (session.ready) {
       setModelDownloaded(true);
     }
-  }, [llm.isReady]);
+  }, [session.ready]);
+
+  // Prefs asked for setup again (e.g. Settings reset) — clear stale "ready" UI.
+  useEffect(() => {
+    if (showSetup) {
+      setForceTemplates(false);
+      void session.syncFromDisk();
+    }
+  }, [showSetup, session.syncFromDisk]);
 
   const handleReady = useCallback(() => onSetupDone('ready'), [onSetupDone]);
-  const handleSkip = useCallback(() => onSetupDone('skip'), [onSetupDone]);
+  const handleSkip = useCallback(async () => {
+    await setModelSkip(true);
+    setForceTemplates(true);
+    onSetupDone('skip');
+  }, [onSetupDone]);
 
-  // Skip mid-download: show templates but keep this hook mounted until load settles
+  const llmApi: LlmApi = {
+    isReady: session.ready,
+    isGenerating: false,
+    downloadProgress: session.downloadProgress,
+    error: session.error,
+    generate: session.generate,
+  };
+
   if (forceTemplates) {
     return <AssistantChat navigation={navigation} llm={null} useSlm={false} />;
   }
 
-  if (showSetup && !llm.isReady) {
+  // showSetup alone gates ModelSetup — do not require !session.ready (stale after reset)
+  if (showSetup) {
     return (
       <ModelSetupScreen
-        llm={llm}
-        downloading={!preventLoad}
-        onStartDownload={onStartDownload}
+        llm={llmApi}
+        downloading={session.downloading}
+        onStartDownload={session.startDownload}
         onReady={handleReady}
         onSkip={handleSkip}
       />
     );
   }
 
-  return <AssistantChat navigation={navigation} llm={llm} useSlm={llm.isReady} />;
-}
-
-function AssistantWithSlm({
-  navigation,
-  showSetup,
-  onSetupDone,
-}: {
-  navigation?: Nav;
-  showSetup: boolean;
-  onSetupDone: (mode: 'ready' | 'skip') => void;
-}) {
-  const [preventLoad, setPreventLoad] = useState(showSetup);
-  const [sessionKey, setSessionKey] = useState(0);
-  const [forceTemplates, setForceTemplates] = useState(false);
-
-  const startDownload = useCallback(() => {
-    setPreventLoad(false);
-    setSessionKey((k) => k + 1);
-  }, []);
-
-  const handleSetupDone = useCallback(
-    (mode: 'ready' | 'skip') => {
-      if (mode === 'skip') {
-        // Do not remount / flip preventLoad — keep useLLM alive until blur
-        setForceTemplates(true);
-      }
-      onSetupDone(mode);
-    },
-    [onSetupDone]
-  );
-
   return (
-    <SlmSession
-      key={`slm-${sessionKey}-${preventLoad ? 'idle' : 'load'}`}
+    <AssistantChat
       navigation={navigation}
-      showSetup={showSetup}
-      preventLoad={preventLoad}
-      forceTemplates={forceTemplates}
-      onStartDownload={startDownload}
-      onSetupDone={handleSetupDone}
+      llm={llmApi}
+      useSlm={session.ready}
     />
   );
 }
 
 export const AssistantScreen: React.FC<{ navigation?: Nav }> = ({ navigation }) => {
-  const native = isSlmNativeAvailable();
+  const session = useLiteRtSession({ autoLoad: true });
   const [booting, setBooting] = useState(true);
   const [skipped, setSkipped] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [setupDismissed, setSetupDismissed] = useState(false);
-  // After in-session skip, stay on templates without unmounting SLM until blur/focus reloads prefs
   const [sessionSkip, setSessionSkip] = useState(false);
+  const [sessionEpoch, setSessionEpoch] = useState(0);
+
+  const syncFromDisk = session.syncFromDisk;
 
   const reloadModelPrefs = useCallback(async () => {
     const [skip, dl] = await Promise.all([getModelSkip(), getModelDownloaded()]);
@@ -396,9 +379,11 @@ export const AssistantScreen: React.FC<{ navigation?: Nav }> = ({ navigation }) 
     if (!skip && !dl) {
       setSetupDismissed(false);
       setSessionSkip(false);
+      setSessionEpoch((e) => e + 1);
+      await syncFromDisk();
     }
     setBooting(false);
-  }, []);
+  }, [syncFromDisk]);
 
   useEffect(() => {
     reloadModelPrefs();
@@ -420,7 +405,7 @@ export const AssistantScreen: React.FC<{ navigation?: Nav }> = ({ navigation }) 
     setSetupDismissed(true);
   }, []);
 
-  if (booting) {
+  if (booting || session.probing) {
     return (
       <View style={styles.boot}>
         <Sparkles size={28} color={colors.primary} />
@@ -429,24 +414,23 @@ export const AssistantScreen: React.FC<{ navigation?: Nav }> = ({ navigation }) 
     );
   }
 
-  const needsSetup = native && !skipped && !downloaded && !setupDismissed && !sessionSkip;
+  const capable = session.capable;
+  const needsSetup =
+    capable && !skipped && !downloaded && !setupDismissed && !sessionSkip;
 
-  // Cold start with skip persisted: templates only (no native mount)
-  if (native && skipped && !sessionSkip) {
+  if (!capable || (skipped && !sessionSkip)) {
     return <AssistantChat navigation={navigation} llm={null} useSlm={false} />;
   }
 
-  if (native && (!skipped || sessionSkip)) {
-    return (
-      <AssistantWithSlm
-        navigation={navigation}
-        showSetup={needsSetup}
-        onSetupDone={handleSetupDone}
-      />
-    );
-  }
-
-  return <AssistantChat navigation={navigation} llm={null} useSlm={false} />;
+  return (
+    <LiteRtAssistantBody
+      key={`litert-${sessionEpoch}`}
+      navigation={navigation}
+      session={session}
+      showSetup={needsSetup}
+      onSetupDone={handleSetupDone}
+    />
+  );
 };
 
 const styles = StyleSheet.create({

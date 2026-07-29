@@ -55,7 +55,7 @@ export const ModelSetupScreen: React.FC<ModelSetupScreenProps> = ({
 
       <Text style={styles.title}>অন-ডিভাইস সহায়ক মডেল</Text>
       <Text style={styles.subtitle}>
-        Qwen2.5 (০.৫বি) কোয়ান্টাইজড মডেল — সম্পূর্ণ অফলাইন। ইন্টারনেট শুধু প্রথমবার ডাউনলোডে লাগবে (~৩০০–৪০০ এমবি)।
+        Gemma 4 E2B (LiteRT) — সম্পূর্ণ অফলাইন জেনারেটিভ উত্তর। ইন্টারনেট শুধু প্রথমবার ডাউনলোডে লাগবে (~২.৬ গিগাবাইট)। কমপক্ষে ~৪ গিগাবাইট র্যাম সুপারিশকৃত।
       </Text>
 
       {hasError ? (

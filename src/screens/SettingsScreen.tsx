@@ -274,11 +274,19 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.cardTitle}>অন-ডিভাইস সহায়ক মডেল</Text>
           </View>
           <Text style={styles.cardSub}>
-            Qwen2.5 ০.৫বি মডেল এড়িয়ে গেলে বা পুনরায় ডাউনলোড করতে চাইলে নিচের বাটন ব্যবহার করুন।
+            Gemma 4 E2B (LiteRT) এড়িয়ে গেলে বা পুনরায় ডাউনলোড করতে চাইলে নিচের বাটন ব্যবহার করুন।
           </Text>
           <TouchableOpacity
             style={styles.exportBtn}
             onPress={async () => {
+              try {
+                const { deleteModel } = await import('../ai/litert/download');
+                const { unload } = await import('../ai/litert/runtime');
+                await unload();
+                await deleteModel();
+              } catch (e) {
+                console.warn('[Settings] litert reset cleanup:', e);
+              }
               await setModelSkip(false);
               await setModelDownloaded(false);
               Alert.alert(
