@@ -35,8 +35,9 @@ Keep `react-native.config.js` excluding ExecuTorch on Android. Do not init any L
 ### A — Dependencies & config
 1. `npx expo install expo-litert-lm` (Expo Modules autolinking — **do not** add as `app.json` config plugin; package has no `app.plugin.js`)
 2. Keep `minSdkVersion` 33 (≥31 required by LiteRT Android)
-3. Set `kotlinVersion` to **2.3.0** via `expo-build-properties` — `litertlm-android:0.11.0` ships Kotlin metadata 2.3.0; Expo 57’s default Kotlin 2.1.x cannot compile against it (`compileReleaseKotlin` fails)
-3. Document model size / RAM in AGENTS.md
+3. Set `kotlinVersion` to **2.3.0** via `expo-build-properties` — `litertlm-android:0.11.0` ships Kotlin metadata 2.3.0; Expo 57’s default Kotlin 2.1.x cannot compile against it
+4. Also pin root `classpath('org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0')` via `plugins/withAndroidKotlinToolchain.js` — `kotlinVersion` alone updates the catalog/stdlib, but Expo 57 still resolves the unversioned Kotlin Gradle plugin as 2.1.x (breaks `react-native-safe-area-context` with mixed 2.3 stdlib + 2.1 compiler)
+5. Document model size / RAM in AGENTS.md
 
 ### B — Model catalog + download
 1. `src/ai/litert/catalog.ts` — model id, filename, HTTPS URL, expected size, min RAM note
