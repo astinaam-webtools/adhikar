@@ -15,10 +15,10 @@ index 75d9d12..6b3ede9 100644
    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.11.0'
  }
 diff --git a/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt b/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt
-index a472bb0..8b57de5 100644
+index a472bb0..92b3006 100644
 --- a/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt
 +++ b/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt
-@@ -1,72 +1,28 @@
+@@ -1,72 +1,29 @@
  package expo.modules.litertlm
  
  import android.os.Build
@@ -88,7 +88,8 @@ index a472bb0..8b57de5 100644
 -  private var generationTopK: Int = 40
 -  private var generationTemperature: Float = 0.8f
 -  private var generationTopP: Double = 0.95
-+  private var runtime: LiteRtRuntime? = null
++  // Named litertRuntime — Module already has a `runtime` member.
++  private var litertRuntime: LiteRtRuntime? = null
  
    override fun definition() = ModuleDefinition {
      Name("ExpoLitertLm")
@@ -102,7 +103,7 @@ index a472bb0..8b57de5 100644
      }
  
      AsyncFunction(
-@@ -75,549 +31,80 @@ class ExpoLitertLmModule : Module() {
+@@ -75,549 +32,81 @@ class ExpoLitertLmModule : Module() {
        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
          throw IllegalStateException("LiteRT models require Android 12 or newer.")
        }
@@ -188,7 +189,7 @@ index a472bb0..8b57de5 100644
 -        LoadedRuntime.LITERT_LM -> generateWithLiteRtLm(prompt)
 -        LoadedRuntime.TASKS_GENAI -> generateWithTasksGenai(prompt)
 -        null -> throw IllegalStateException("No LiteRT model loaded.")
-+      val rt = runtime ?: throw IllegalStateException("No LiteRT model loaded.")
++      val rt = litertRuntime ?: throw IllegalStateException("No LiteRT model loaded.")
 +      rt.generate(prompt) { text, delta, done ->
 +        sendEvent(
 +          "onToken",
@@ -197,16 +198,16 @@ index a472bb0..8b57de5 100644
        }
      }
  
--    AsyncFunction("generateAudioResponseAsync") { audioPath: String, prompt: String ->
+     AsyncFunction("generateAudioResponseAsync") { audioPath: String, prompt: String ->
 -      when (loadedRuntime) {
 -        LoadedRuntime.LITERT_LM -> generateWithLiteRtLmAudio(audioPath, prompt)
 -        LoadedRuntime.TASKS_GENAI ->
 -          throw IllegalStateException("Audio Scribe is only available with LiteRT-LM audio-capable models.")
 -        null -> throw IllegalStateException("No LiteRT model loaded.")
 -      }
-+    AsyncFunction("generateAudioResponseAsync") { _: String, _: String ->
 +      throw IllegalStateException(
-+        "Audio generation is disabled in the Adhikar LiteRT build (text .litertlm only)."
++        "Audio generation is disabled in the Adhikar LiteRT build (text .litertlm only). " +
++          "Received audioPath=$audioPath promptLength=${prompt.length}"
 +      )
      }
  
@@ -215,21 +216,21 @@ index a472bb0..8b57de5 100644
 -      activeSession?.cancelGenerateResponseAsync()
 -      closeActiveConversation()
 -      closeActiveSession()
-+      runtime?.cancel()
++      litertRuntime?.cancel()
        null
      }
  
      AsyncFunction("unloadModelAsync") {
 -      unloadInternal()
-+      runtime?.unload()
-+      runtime = null
++      litertRuntime?.unload()
++      litertRuntime = null
        null
      }
  
      OnDestroy {
 -      unloadInternal()
-+      runtime?.unload()
-+      runtime = null
++      litertRuntime?.unload()
++      litertRuntime = null
      }
    }
  
@@ -595,13 +596,13 @@ index a472bb0..8b57de5 100644
 -        outputStream?.close()
 -      }
 +  private fun obtainRuntime(): LiteRtRuntime {
-+    runtime?.let { return it }
++    litertRuntime?.let { return it }
 +    return try {
 +      // String name only — do not reference LiteRtLmRuntime::class here or JNI
 +      // loads at Expo module registration / cold start.
 +      val clazz = Class.forName(RUNTIME_CLASS)
 +      val instance = clazz.getDeclaredConstructor().newInstance() as LiteRtRuntime
-+      runtime = instance
++      litertRuntime = instance
 +      instance
      } catch (error: Throwable) {
 -      outputFile?.delete()
