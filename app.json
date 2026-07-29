@@ -46,7 +46,8 @@
           },
           "android": {
             "newArchEnabled": true,
-            "minSdkVersion": 33
+            "minSdkVersion": 33,
+            "kotlinVersion": "2.3.0"
           }
         }
       ],
