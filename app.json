@@ -48,7 +48,14 @@
             "newArchEnabled": true,
             "minSdkVersion": 33,
             "kotlinVersion": "2.3.0",
-            "reactNativeArchitectures": ["arm64-v8a"]
+            "reactNativeArchitectures": ["arm64-v8a"],
+            "useLegacyPackaging": true,
+            "packagingOptions": {
+              "exclude": [
+                "**/libLiteRtClGlAccelerator.so"
+              ]
+            },
+            "extraProguardRules": "-keep class expo.modules.litertlm.** { *; }\n-keep class com.google.ai.edge.litertlm.** { *; }\n-dontwarn com.google.ai.edge.litertlm.**\n"
           }
         }
       ],
