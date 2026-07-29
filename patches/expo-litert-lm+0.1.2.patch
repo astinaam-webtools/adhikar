@@ -15,10 +15,10 @@ index 75d9d12..6b3ede9 100644
    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.11.0'
  }
 diff --git a/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt b/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt
-index a472bb0..92b3006 100644
+index a472bb0..b125ace 100644
 --- a/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt
 +++ b/node_modules/expo-litert-lm/android/src/main/java/expo/modules/litertlm/ExpoLitertLmModule.kt
-@@ -1,72 +1,29 @@
+@@ -1,72 +1,25 @@
  package expo.modules.litertlm
  
  import android.os.Build
@@ -59,11 +59,8 @@ index a472bb0..92b3006 100644
 -}
  
 +/**
-+ * Expo module shell with **no** compile-time references to litertlm-android or
-+ * MediaPipe types. Native JNI is loaded only when [obtainRuntime] runs on the
-+ * first `loadModelAsync` / generate call (via Class.forName).
-+ *
-+ * This avoids silent process death at cold start when Expo registers modules.
++ * Expo module shell with **no** compile-time references to litertlm-android.
++ * Native JNI loads only via [obtainRuntime] / Class.forName on first model load.
 + */
  class ExpoLitertLmModule : Module() {
 -  init {
@@ -88,7 +85,7 @@ index a472bb0..92b3006 100644
 -  private var generationTopK: Int = 40
 -  private var generationTemperature: Float = 0.8f
 -  private var generationTopP: Double = 0.95
-+  // Named litertRuntime — Module already has a `runtime` member.
++  // Not named `runtime` — clashes with Module.runtime on Expo SDK 57.
 +  private var litertRuntime: LiteRtRuntime? = null
  
    override fun definition() = ModuleDefinition {
@@ -97,13 +94,12 @@ index a472bb0..92b3006 100644
  
      AsyncFunction("isAvailableAsync") {
 -      Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-+      // LiteRT-LM AAR ships arm64 JNI only in practice for this integration.
 +      val arm64 = Build.SUPPORTED_ABIS.any { it.startsWith("arm64") }
 +      arm64 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
      }
  
      AsyncFunction(
-@@ -75,549 +32,81 @@ class ExpoLitertLmModule : Module() {
+@@ -75,549 +28,74 @@ class ExpoLitertLmModule : Module() {
        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
          throw IllegalStateException("LiteRT models require Android 12 or newer.")
        }
@@ -198,18 +194,14 @@ index a472bb0..92b3006 100644
        }
      }
  
-     AsyncFunction("generateAudioResponseAsync") { audioPath: String, prompt: String ->
+-    AsyncFunction("generateAudioResponseAsync") { audioPath: String, prompt: String ->
 -      when (loadedRuntime) {
 -        LoadedRuntime.LITERT_LM -> generateWithLiteRtLmAudio(audioPath, prompt)
 -        LoadedRuntime.TASKS_GENAI ->
 -          throw IllegalStateException("Audio Scribe is only available with LiteRT-LM audio-capable models.")
 -        null -> throw IllegalStateException("No LiteRT model loaded.")
 -      }
-+      throw IllegalStateException(
-+        "Audio generation is disabled in the Adhikar LiteRT build (text .litertlm only). " +
-+          "Received audioPath=$audioPath promptLength=${prompt.length}"
-+      )
-     }
+-    }
  
      AsyncFunction("cancelGenerateResponseAsync") {
 -      activeConversation?.cancelProcess()
@@ -229,11 +221,9 @@ index a472bb0..92b3006 100644
  
      OnDestroy {
 -      unloadInternal()
-+      litertRuntime?.unload()
-+      litertRuntime = null
-     }
-   }
- 
+-    }
+-  }
+-
 -  private fun isLiteRtLmModelPath(modelPath: String): Boolean {
 -    return modelPath.endsWith(".litertlm")
 -  }
@@ -314,11 +304,13 @@ index a472bb0..92b3006 100644
 -        activeSession = null
 -      }
 -      session.close()
--    }
++      litertRuntime?.unload()
++      litertRuntime = null
+     }
 -
 -    return lastProgressText
--  }
--
+   }
+ 
 -  private fun generateWithLiteRtLm(prompt: String): String {
 -    val engine = litertLmEngine ?: throw IllegalStateException("No LiteRT-LM engine loaded.")
 -    closeActiveConversation()
@@ -598,8 +590,6 @@ index a472bb0..92b3006 100644
 +  private fun obtainRuntime(): LiteRtRuntime {
 +    litertRuntime?.let { return it }
 +    return try {
-+      // String name only — do not reference LiteRtLmRuntime::class here or JNI
-+      // loads at Expo module registration / cold start.
 +      val clazz = Class.forName(RUNTIME_CLASS)
 +      val instance = clazz.getDeclaredConstructor().newInstance() as LiteRtRuntime
 +      litertRuntime = instance
@@ -680,7 +670,7 @@ index a472bb0..92b3006 100644
 -    activeSession?.close()
 -    activeSession = null
 -  }
--
+ 
 -  private fun unloadInternal() {
 -    closeActiveConversation()
 -    closeActiveSession()
